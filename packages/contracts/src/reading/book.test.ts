@@ -1,7 +1,12 @@
 // 本の入力の形（reading-003）：買う所のリンクは https:// の URL だけ（javascript:・data:・http:・ユーザー名入り・URL でない文・長すぎは通さない）・
 // 空は null（消す）・本を足すときの状態・本を直すときの買ったかどうか。
 import { describe, expect, it } from "vitest";
-import { BookCreateInput, BookUpdateInput, PurchaseUrlInput, READING_BOOK_LIMITS } from "./index.ts";
+import {
+  BookCreateInput,
+  BookUpdateInput,
+  PurchaseUrlInput,
+  READING_BOOK_LIMITS,
+} from "./index.ts";
 
 describe("買う所のリンク", () => {
   it("https:// の URL は、前後の空白を除いてそのまま受ける（書きかえない）", () => {
@@ -24,6 +29,12 @@ describe("買う所のリンク", () => {
       "https://user:pass@www.example.com/",
       "https://user@www.example.com/",
       "www.example.com/dp/0000000000",
+      // URL としては https: と読めるが、頭が小文字の「https://」でないもの（書きかえずに持つので通さない）
+      "HTTPS://www.example.com/",
+      "Https://www.example.com/",
+      "https:/www.example.com/",
+      "https:www.example.com/",
+      "https:\\\\www.example.com/",
       "見本の本屋",
     ]) {
       const result = PurchaseUrlInput.safeParse(value);

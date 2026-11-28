@@ -1,7 +1,7 @@
 // 読書記録の読み書き（specs/reading/001-bookshelf-import/data-model.md・research.md R3・R4）。窓口（routes.ts）だけが呼ぶ。
 // マーカーの鍵は、受けた中身から markerKey で作り直す（画面の鍵を信じない）。取りこみは INSERT … ON CONFLICT で、
 // 読書記録で直したコメント・付け外した ? の印・消したマーカーを上書きしない（R4）。本文（書名・マーカー・コメント）はログに渡さない。
-import { READING_ERRORS, markerKey } from "@workspace/contracts/reading";
+import { READING_BOOK_STATUSES, READING_ERRORS, markerKey } from "@workspace/contracts/reading";
 import type {
   Book,
   BookCreateInput,
@@ -95,7 +95,10 @@ function toSummary(row: OwnedBook, markerCount: number): BookSummary {
  * （reading-003 の research R5。search.ts の本棚の順も同じものを使う）。
  */
 export const SHELF_ORDER = [
-  sql`array_position(array['reading', 'to_read', 'interested', 'finished', 'dropped']::text[], ${readingBook.status})`,
+  sql`array_position(array[${sql.join(
+    READING_BOOK_STATUSES.map((status) => sql`${status}`),
+    sql`, `,
+  )}]::text[], ${readingBook.status})`,
   sql`${readingBook.lastImportedAt} desc nulls last`,
   desc(readingBook.createdAt),
 ] as const;

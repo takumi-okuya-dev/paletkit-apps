@@ -538,6 +538,8 @@ function Purchase({ book }: { book: Book }) {
   const [url, setUrl] = useState(book.purchaseUrl ?? "");
   const [error, setError] = useState<string>();
   const [statusError, setStatusError] = useState<string>();
+  // 選んだ値はすぐ見せる（保存と読み直しが終わるまで、本の値は前のまま）
+  const [chosen, setChosen] = useState<ReadingPurchaseStatus>();
   const [pending, setPending] = useState(false);
   const host = book.purchaseUrl ? hostOf(book.purchaseUrl) : null;
 
@@ -546,6 +548,9 @@ function Purchase({ book }: { book: Book }) {
    * @param purchaseStatus 買ったかどうか
    */
   const changeStatus = async (purchaseStatus: ReadingPurchaseStatus) => {
+    // 保存の途中で別の値を押しても送らない（2つの保存が入れ違って、前の値で終わらないように）
+    if (pending) return;
+    setChosen(purchaseStatus);
     setPending(true);
     setStatusError(undefined);
     try {
@@ -554,6 +559,7 @@ function Purchase({ book }: { book: Book }) {
     } catch (caught) {
       setStatusError(`保存できませんでした。${errorMessage(caught)}`);
     } finally {
+      setChosen(undefined);
       setPending(false);
     }
   };
@@ -595,7 +601,7 @@ function Purchase({ book }: { book: Book }) {
           value: status,
           label: READING_PURCHASE_STATUS_LABELS[status],
         }))}
-        value={book.purchaseStatus}
+        value={chosen ?? book.purchaseStatus}
         error={statusError}
         onValueChange={(status: ReadingPurchaseStatus) => void changeStatus(status)}
       />

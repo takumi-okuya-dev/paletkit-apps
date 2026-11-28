@@ -74,13 +74,14 @@ export const CoverUrlInput = z
 const PURCHASE_URL_ERROR = "買う所は https:// で始まる URL を貼ってください。";
 
 /**
- * 買う所のリンクとして受けてよいか（https: の URL・ホスト名がある・ユーザー名とパスワードがない）。
+ * 買う所のリンクとして受けてよいか（小文字の https:// で始まる・URL として読めてホスト名がある・ユーザー名とパスワードがない）。
  * javascript:・data:・http: は通さない（XSS と中間者）。ユーザー名入りの URL は、ほかの所に見せかけるのに使われうる。
+ * URL の読み方は「HTTPS://」「https:/x」なども https: と読むが、リンクは書きかえずに持つので、頭の形は DB の CHECK と同じく字のまま確かめる。
  * @param value 前後の空白を除いた URL
  * @returns 受けてよければ true
  */
 function isPurchaseUrl(value: string): boolean {
-  if (!URL.canParse(value)) return false;
+  if (!value.startsWith("https://") || !URL.canParse(value)) return false;
   const url = new URL(value);
   return url.protocol === "https:" && url.hostname !== "" && !url.username && !url.password;
 }

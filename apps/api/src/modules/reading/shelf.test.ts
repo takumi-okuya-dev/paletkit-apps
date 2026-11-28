@@ -141,8 +141,11 @@ describe("読書記録の本の状態と買う所", () => {
 
       const interested = await createBook(app, owner.cookie, { status: "interested" });
       expect(
-        (await importResult(await importMarkers(app, owner.cookie, interested.id, [sampleMarker(1)])))
-          .startedReading,
+        (
+          await importResult(
+            await importMarkers(app, owner.cookie, interested.id, [sampleMarker(1)]),
+          )
+        ).startedReading,
       ).toBe(true);
 
       const finished = await createBook(app, owner.cookie, { status: "finished" });
@@ -170,7 +173,10 @@ describe("読書記録の本の状態と買う所", () => {
         purchaseUrl: SHOP_URL,
       });
       await patchBook(book.id, { purchaseUrl: "" });
-      expect(await readBook(book.id)).toMatchObject({ purchaseStatus: "bought", purchaseUrl: null });
+      expect(await readBook(book.id)).toMatchObject({
+        purchaseStatus: "bought",
+        purchaseUrl: null,
+      });
       await patchBook(book.id, { purchaseUrl: SHOP_URL });
       await patchBook(book.id, { purchaseUrl: null });
       expect((await readBook(book.id)).purchaseUrl).toBeNull();

@@ -277,16 +277,14 @@ function Confirm({ draft }: { draft: ImportDraft }) {
       }
       const batches = splitIntoBatches(draft.source, markers);
       setSending({ done: 0, total: batches.length });
-      let startedReading = false;
       for (const [index, batch] of batches.entries()) {
         if (!mounted.current) return;
         const result = await importMarkerBatch(target, { source: draft.source, markers: batch });
-        // これから読む・気になるの本は、最初の束で読んでいる途中になる（本の画面で知らせる）
-        startedReading ||= result.startedReading;
+        // これから読む・気になるの本は、最初の束で読んでいる途中になる（本の画面で知らせる。あとの束が失敗して送り直しても知らせるよう、すぐ覚える）
+        if (result.startedReading) noteStartedReading(target);
         if (mounted.current) setSending({ done: index + 1, total: batches.length });
       }
       clearImportDraft();
-      if (startedReading) noteStartedReading(target);
       if (!mounted.current) return;
       await queryClient.invalidateQueries({ queryKey: READING_QUERY_KEYS.all });
       await navigate({ to: "/reading/books/$bookId", params: { bookId: target } });
