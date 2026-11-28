@@ -8,6 +8,7 @@ import {
   READING_CATALOG_SOURCES,
   READING_MARKER_LIMITS,
   READING_MARKER_SOURCES,
+  READING_PURCHASE_STATUSES,
   READING_SOURCES,
 } from "@workspace/contracts/reading";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -155,6 +156,10 @@ describe("読書記録の表", () => {
   it("選択肢は約束と同じものだけ", async () => {
     for (const status of READING_BOOK_STATUSES) await insertBook({ status });
     await expectRejected(() => insertBook({ status: "unread" }), CHECK);
+    for (const purchase of READING_PURCHASE_STATUSES) {
+      await insertBook({ purchase_status: purchase });
+    }
+    await expectRejected(() => insertBook({ purchase_status: "ordered" }), CHECK);
     for (const source of READING_CATALOG_SOURCES) await insertBook({ catalog_source: source });
     await expectRejected(() => insertBook({ catalog_source: "google" }), CHECK);
     await insertBook({ sources: [...READING_SOURCES] });
@@ -189,6 +194,28 @@ describe("読書記録の表", () => {
     await expectRejected(() => insertMarker(bookId, { page: 0, dedupe_key: KEY_B }), CHECK);
     await expectRejected(() => insertMarker(bookId, { location: 0, dedupe_key: KEY_B }), CHECK);
     await expectRejected(() => insertMarker(bookId, { dedupe_key: "A".repeat(64) }), CHECK);
+  });
+
+  it("買ったかどうかは既定でなし。買う所のリンクは null か https:// で始まる 2,000字まで（reading-003）", async () => {
+    const bookId = await insertBook();
+    const result = await database.pool.query<{
+      purchase_status: string;
+      purchase_url: string | null;
+    }>("SELECT purchase_status, purchase_url FROM reading_book WHERE id = $1", [bookId]);
+    expect(result.rows[0]).toEqual({ purchase_status: "none", purchase_url: null });
+    const head = "https://example.com/";
+    await insertBook({
+      purchase_url: head + "a".repeat(READING_BOOK_LIMITS.purchaseUrl - head.length),
+    });
+    await expectRejected(
+      () =>
+        insertBook({
+          purchase_url: head + "a".repeat(READING_BOOK_LIMITS.purchaseUrl - head.length + 1),
+        }),
+      CHECK,
+    );
+    await expectRejected(() => insertBook({ purchase_url: "http://example.com/" }), CHECK);
+    await expectRejected(() => insertBook({ purchase_url: "javascript:alert(1)" }), CHECK);
   });
 
   it("分かったことは null か 1〜2,000字で、調べた時刻と組で持つ（reading-002）", async () => {

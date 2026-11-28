@@ -1,4 +1,4 @@
-// 本棚の画面（/reading。US1・US6・FR-007。見本の1）。読んでいる本を上に、最後に取りこんだ順。読み終えた本・やめた本は閉じておく。
+// 本棚の画面（/reading。US1・US6・FR-007。見本の1）。読んでいる本を上に、最後に取りこんだ順。読んだ本・やめた本は閉じておく。
 // 主の操作は「取りこむ」（まとまりの終わりの ButtonRow。DESIGN.md のボタンの並べ方）。
 // 上に探す欄（reading-002 の US2）。探す言葉は画面の状態だけに持つ（道・search params・sessionStorage に入れない。PRD 5章）。
 import {
@@ -162,7 +162,8 @@ function Shelf() {
   const query = useBooks();
   const [result, setResult] = useState<SearchResult>();
   const books = query.data?.items ?? [];
-  const reading = books.filter((book) => book.status === "reading");
+  // 「これから読む」「気になる」（reading-003 の DB の変更で足した状態）は、絞りこみができるまで読んでいる本と一緒に出す
+  const reading = books.filter((book) => book.status !== "finished" && book.status !== "dropped");
   const finished = books.filter((book) => book.status === "finished");
   const dropped = books.filter((book) => book.status === "dropped");
   return (
@@ -188,7 +189,7 @@ function Shelf() {
             <BookItems books={reading} />
           )}
           {finished.length > 0 ? (
-            <Disclosure summary={`読み終えた本（${finished.length}冊）`}>
+            <Disclosure summary={`読んだ本（${finished.length}冊）`}>
               <BookItems books={finished} />
             </Disclosure>
           ) : null}

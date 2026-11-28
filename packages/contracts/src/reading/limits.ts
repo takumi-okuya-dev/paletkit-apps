@@ -1,4 +1,4 @@
-// 読書記録の欄の長さと数の上限（specs/reading/001-bookshelf-import・002-kindle-search の data-model.md・research.md）。
+// 読書記録の欄の長さと数の上限（specs/reading/001-bookshelf-import・002-kindle-search・003-shelf-purchase の data-model.md・research.md）。
 // DB の CHECK（apps/api/src/modules/reading/schema.ts）と同じ値。食い違いは schema.test.ts が見張る。
 // 取りこみの件数・束・ファイルの大きさは、窓口と画面だけが使う（DB には CHECK を書かない）。
 // 字はコードポイントで数える（絵文字も1字。DB の char_length と同じ）。
@@ -11,6 +11,8 @@ export const READING_BOOK_LIMITS = {
   author: 300,
   /** 分かりたいこと（1字以上。空なら持たない） */
   want: 500,
+  /** 買う所のリンク（https:// で始まる URL。空なら持たない。reading-003） */
+  purchaseUrl: 2_000,
 } as const;
 
 /** マーカーの欄の上限（字）。 */

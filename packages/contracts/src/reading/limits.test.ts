@@ -15,7 +15,7 @@ describe("読書記録の上限", () => {
   });
 
   it("上限は data-model の値", () => {
-    expect(READING_BOOK_LIMITS).toEqual({ title: 300, author: 300, want: 500 });
+    expect(READING_BOOK_LIMITS).toEqual({ title: 300, author: 300, want: 500, purchaseUrl: 2_000 });
     expect(READING_MARKER_LIMITS).toEqual({
       chapter: 200,
       text: 4_000,
