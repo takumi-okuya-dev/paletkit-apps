@@ -4,6 +4,7 @@
 // CSP（pdf.js の worker と CMap は自分のドメインから。CSP の違反がない）・横のスクロールで確かめる。
 // reading-002：Kindle の見本の HTML（架空の文）を取りこみ（書名で新しい本を登録）、本棚で探して当たったマーカーへ移り、
 // あとで調べるで「調べる」の行き先を確かめ、分かったことを書く。本棚の結果・本の画面・あとで調べるも axe で確かめる。
+// reading-003：「気になる」で本を足し、本の画面で買う予定と買う所のリンクを入れ、本棚を状態と買ったかで絞る（道に入り、本を開いて戻っても同じ）。
 // 書誌の検索は外の API を呼ぶので、ここでは使わない（窓口の結合のテストで、出口を差しかえて確かめる）。
 // 読書記録のアプリは、台帳に行がない間は運営者だけに見える（AD-16）。始めに運営者として「公開」にし、終わりに「切」に戻す。
 // DB は消さない（LINE のユーザー ID に幅と時刻を入れて、前の回と見分ける）。書名とマーカーの文は、どれも架空のもの。
@@ -232,5 +233,79 @@ test("Kindle の書き出しを取りこみ、すべての本から探し、あ�
   await page.getByRole("button", { name: "調べた" }).click();
   await expect(page.getByText("調べ終えたもの（1件）")).toBeVisible();
   await expect(page.getByText("調べていないものはありません。")).toBeVisible();
+  expect(await readCspViolations()).toEqual([]);
+});
+
+test("気になる本を足し、買う予定と買う所のリンクを入れ、本棚を状態と買ったかで絞る", async ({
+  page,
+}, testInfo) => {
+  const readCspViolations = await collectCspViolations(page);
+  const tag = testInfo.project.name === "mobile" ? "b6" : "b5";
+  const lineUserId = `U${(tag + Date.now().toString(16)).padStart(32, "0")}`;
+  const login = await page.request.post("/api/v1/auth/test-login", {
+    data: { lineUserId, displayName: `本を買う人（${testInfo.project.name}）` },
+    headers: ORIGIN,
+  });
+  expect(login.status()).toBe(200);
+
+  // 読んでいる途中の本と、気になる本を足す
+  await page.goto("/reading/books/new");
+  await page.getByRole("textbox", { name: /書名/u }).fill("途中の見本の本");
+  await page.getByRole("button", { name: "本棚に足す" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "途中の見本の本" })).toBeVisible();
+  await page.goto("/reading/books/new");
+  await page
+    .getByRole("radiogroup", { name: "状態" })
+    .getByRole("radio", { name: "気になる" })
+    .click();
+  await page.getByRole("textbox", { name: /書名/u }).fill("気になる見本の本");
+  await page.getByRole("button", { name: "本棚に足す" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "気になる見本の本" })).toBeVisible();
+  await expect(
+    page.getByText("まだマーカーがありません。読み始めたら取りこめます。"),
+  ).toBeVisible();
+
+  // 買う予定にして、買う所のリンクを貼る
+  const purchase = page.getByRole("region", { name: "買う所" });
+  await purchase.getByRole("radio", { name: "買う予定" }).click();
+  await expect(purchase.getByRole("radio", { name: "買う予定" })).toBeChecked();
+  await purchase.getByRole("button", { name: "リンクを貼る" }).click();
+  await purchase
+    .getByRole("textbox", { name: "買う所のリンク" })
+    .fill("https://shop.example.com/books/0000000000");
+  await purchase.getByRole("button", { name: "保存" }).click();
+  const open = purchase.getByRole("link", { name: /買う所を開く（shop\.example\.com）/u });
+  await expect(open).toHaveAttribute("href", "https://shop.example.com/books/0000000000");
+  await expect(open).toHaveAttribute("target", "_blank");
+  await expect(open).toHaveAttribute("rel", "noopener noreferrer");
+  await checkPage(page, "本の画面（買う所）");
+
+  // 本棚：状態で絞ると道に入り、本を開いて戻っても同じ絞りこみ
+  await page.goto("/reading");
+  await expect(page.getByRole("heading", { name: "すべての本（2冊）" })).toBeVisible();
+  await page
+    .getByRole("radiogroup", { name: "状態で絞る" })
+    .getByRole("radio", { name: "気になる（1）" })
+    .click();
+  await expect(page).toHaveURL(/[?&]status=interested/u);
+  await expect(page.getByRole("heading", { name: "気になるの本（1冊）" })).toBeVisible();
+  await expect(page.getByRole("listitem", { name: "途中の見本の本" })).toHaveCount(0);
+  await checkPage(page, "本棚（絞りこみ）");
+  await page.getByRole("link", { name: "気になる見本の本" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "気になる見本の本" })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: "気になるの本（1冊）" })).toBeVisible();
+
+  // 買ったかで絞る（状態の絞りこみを「すべて」に戻してから）
+  await page
+    .getByRole("radiogroup", { name: "状態で絞る" })
+    .getByRole("radio", { name: /^すべて/u })
+    .click();
+  await page
+    .getByRole("radiogroup", { name: "買ったかで絞る" })
+    .getByRole("radio", { name: "買う予定（1）" })
+    .click();
+  await expect(page).toHaveURL(/[?&]purchase=planned/u);
+  await expect(page.getByRole("listitem", { name: "気になる見本の本" })).toContainText("買う予定");
   expect(await readCspViolations()).toEqual([]);
 });

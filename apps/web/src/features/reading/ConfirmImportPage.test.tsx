@@ -1,12 +1,19 @@
 // 確かめてから入れる画面：件数と新しいマーカーの数・ファイルの名前に近い本を選ぶ・束で送る・途中で失敗したら「もう一度入れる」・
 // 新しく登録する・読み取った中身がなければ取りこみの画面への案内。
+// reading-003：束の答えで状態を読んでいる途中に変えたら、本の画面で知らせるよう覚える。
 import { markerKey } from "@workspace/contracts/reading";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithRouter } from "../../lib/testing.tsx";
 import { ConfirmImportPage, guessBook } from "./ConfirmImportPage.tsx";
-import { clearImportDraft, getImportDraft, setImportDraft } from "./import-session.ts";
+import {
+  clearImportDraft,
+  clearStartedReading,
+  getImportDraft,
+  peekStartedReading,
+  setImportDraft,
+} from "./import-session.ts";
 import { BOOK, BOOK_ID, SUMMARY, errorResponse, stubReadingApi } from "./test-api.ts";
 
 const OTHER_ID = "0193a1b2-0000-7000-8000-000000000398";
@@ -53,9 +60,10 @@ afterEach(() => {
  * 本棚・鍵・取りこみに答える。
  * @param options 取りこみの答え
  * @param options.failFirstImport 最初の取りこみを失敗にするか
+ * @param options.startedReading 取りこみで状態を読んでいる途中に変えたと答えるか
  * @returns 送られた要求
  */
-async function stub({ failFirstImport = false } = {}) {
+async function stub({ failFirstImport = false, startedReading = false } = {}) {
   const existing = await markerKey({ text: "見本のマーカー 1", page: 1 });
   let failed = false;
   return stubReadingApi((request) => {
@@ -68,7 +76,7 @@ async function stub({ failFirstImport = false } = {}) {
         failed = true;
         return errorResponse(503, "DB_UNAVAILABLE", "夜間（0時〜8時）は止まっています。");
       }
-      return Response.json({ inserted: 2, updated: 0, unchanged: 1 });
+      return Response.json({ inserted: 2, updated: 0, unchanged: 1, startedReading });
     }
     if (request.method === "POST" && request.path === "/api/v1/reading/books") {
       return Response.json(
@@ -94,6 +102,18 @@ describe("確かめてから入れる画面", () => {
     expect(imports).toHaveLength(1);
     expect(imports[0]?.path).toBe(`/api/v1/reading/books/${BOOK_ID}/markers/import`);
     expect(imports[0]?.body).toMatchObject({ source: "goodnotes", markers: MARKERS });
+  });
+
+  it("束の答えで状態を読んでいる途中に変えたら、その本の画面で知らせるよう覚える", async () => {
+    await stub({ startedReading: true });
+    const user = userEvent.setup();
+    renderWithRouter(<ConfirmImportPage />);
+    await screen.findByRole("combobox", { name: "本" });
+    expect(peekStartedReading(BOOK_ID)).toBe(false);
+    await user.click(screen.getByRole("button", { name: "入れる" }));
+    await waitFor(() => expect(getImportDraft()).toBeUndefined());
+    expect(peekStartedReading(BOOK_ID)).toBe(true);
+    clearStartedReading();
   });
 
   it("途中で失敗したら止めて「もう一度入れる」を出し、押すと送り直す", async () => {

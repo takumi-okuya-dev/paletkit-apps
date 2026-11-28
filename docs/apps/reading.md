@@ -1,6 +1,6 @@
 # 読書記録（reading）の地図
 
-2026-11-28 作成（reading-001 pr1：表とアプリの登録。pr2：窓口・画面・取りこみ。決めた理由は [specs/reading/001-bookshelf-import/research.md](../../specs/reading/001-bookshelf-import/research.md)）。2026-11-29 に reading-002（Kindle の取りこみ・探す・あとで調べる。[research](../../specs/reading/002-kindle-search/research.md)）を足した。
+2026-11-28 作成（reading-001 pr1：表とアプリの登録。pr2：窓口・画面・取りこみ。決めた理由は [specs/reading/001-bookshelf-import/research.md](../../specs/reading/001-bookshelf-import/research.md)）。2026-11-29 に reading-002（Kindle の取りこみ・探す・あとで調べる。[research](../../specs/reading/002-kindle-search/research.md)）を足した。同じ日に reading-003（本の状態を5つ・本棚の絞りこみ・買ったかどうかと買う所のリンク。[research](../../specs/reading/003-shelf-purchase/research.md)）を足した。
 
 読書記録（key `reading`）の1つの領域（構成の決めごと AD-32〜AD-34）。
 
@@ -8,7 +8,7 @@
 - **持ち主**：本とマーカーは使う人の account の記録。組織には入れない（AD-19・AD-32）。
 - **本のファイルを持たない**：取りこむファイル（GoodNotes の PDF・Kindle の書き出しの HTML）は端末の中で読み、マーカーとコメントだけを送る（AD-34）。
 
-この版で入っているのは、本棚・本を足す（書誌の検索）・GoodNotes の PDF と Kindle の書き出しと貼り付けの取りこみ・取りこみ直し・本の画面（章ごとの数）・本棚を整えること（reading-001）と、すべての本から探す・あとで調べる（reading-002）。Kindle の Web のノートブックの貼り付けは、実物の形を確かめてから足す。説明の材料から先は reading-003 以降。
+この版で入っているのは、本棚・本を足す（書誌の検索）・GoodNotes の PDF と Kindle の書き出しと貼り付けの取りこみ・取りこみ直し・本の画面（章ごとの数）・本棚を整えること（reading-001）と、すべての本から探す・あとで調べる（reading-002）と、本の状態（5つ）・本棚の絞りこみ・買ったかどうかと買う所のリンク（reading-003）。Kindle の Web のノートブックの貼り付けは、実物の形を確かめてから足す。説明の材料から先は reading-004 以降。PaletKit の ID の入った「買う」リンク（アフィリエイト）は作っていない（PRD FR-R45・FR-R49）。
 
 ## 1. アプリの登録
 
@@ -41,11 +41,11 @@
 | 方法 | 道 | 中身 |
 |---|---|---|
 | POST | `/api/v1/reading/catalog/search` | 書誌を探す（本文 `{ q }`。書名は国立国会図書館サーチの OpenSearch〈`dpid=iss-ndl-opac`〉、ISBN は openBD → なければ NDL。候補の書影は openBD にまとめて問い合わせる。5秒で打ち切り、失敗は `502 READING_CATALOG_UNAVAILABLE`。出口は `deps.fetch`） |
-| GET・POST | `/api/v1/reading/books` | 本棚（読んでいる本が上・最後に取りこんだ順）・本を足す |
-| GET・PATCH・DELETE | `/api/v1/reading/books/{bookId}` | 本（消していないマーカーを `position` の順に）・直す・消す |
-| POST | `/api/v1/reading/books/{bookId}/merge` | 本をまとめる（`{ intoBookId }`。同じ本どうしは `422 READING_SAME_BOOK`） |
+| GET・POST | `/api/v1/reading/books` | 本棚（状態の並び〈読んでいる途中・これから読む・気になる・読んだ・やめた〉→ 最後に取りこんだ順 → 足した順。並びは `repository.ts` の `SHELF_ORDER`）・本を足す（`status` を選べる。なければ `reading`） |
+| GET・PATCH・DELETE | `/api/v1/reading/books/{bookId}` | 本（消していないマーカーを `position` の順に）・直す（`purchaseStatus`・`purchaseUrl` を別々に直せる。`purchaseUrl` は `https:` の URL・ホスト名がある・ユーザー名とパスワードがない・2,000字まで。`""` か null で消す）・消す |
+| POST | `/api/v1/reading/books/{bookId}/merge` | 本をまとめる（`{ intoBookId }`。同じ本どうしは `422 READING_SAME_BOOK`。まとめ先の状態はそのまま。まとめ先の買ったかどうかが `none` でリンクもなければ、元の本の2つを使う） |
 | GET | `/api/v1/reading/books/{bookId}/marker-keys` | マーカーの鍵の一覧（消したものも含む） |
-| POST | `/api/v1/reading/books/{bookId}/markers/import` | マーカーの束を取りこむ（1〜500件。本文 100KB まで） |
+| POST | `/api/v1/reading/books/{bookId}/markers/import` | マーカーの束を取りこむ（1〜500件。本文 100KB まで）。本が `to_read`・`interested` なら `reading` にし、答えの `startedReading` で知らせる |
 | PATCH・DELETE | `/api/v1/reading/markers/{markerId}` | マーカーを直す（コメント・? の印・章・分かったこと）・消す（`deleted_at`）。分かったこと（`learned`）を入れると `researched_at` を今にし、空か null で両方消す |
 | POST | `/api/v1/reading/search` | すべての本をまたいで探す（本文 `{ query }`。1〜100字。言葉は URL に載せない）。本ごとに、書名・分かりたいことと、マーカーの文・コメント・分かったことの当たった所を前後20字つきで返す（1つのマーカーは最初に当たった欄を1つ。1冊20件・全体100件まで。こえたら `truncated`） |
 | GET | `/api/v1/reading/questions` | あとで調べるの一覧（? の印のある、消していないマーカーと本の書名・分かりたいこと。調べていないものが先） |
@@ -66,17 +66,17 @@
 
 | 道 | 画面 |
 |---|---|
-| `/reading` | 本棚（上に探す欄・読んでいる本・閉じた「読み終えた本」「やめた本」・主のボタン「取りこむ」）。探すと本棚の代わりに本ごとの結果を出し、マーカーに当たった所を押すと本の画面のそのマーカーへ（`#marker-<id>`） |
-| `/reading/books/new` | 本を足す（書名か ISBN で探す・候補を選ぶ・手で書く・分かりたいこと・読む場所。書誌の出どころを書く） |
+| `/reading` | 本棚（上に探す欄・状態で絞る〈すべて＋5つ・冊数つき〉・買ったかで絞る〈すべて・買う予定・買った〉・本の行に状態と「買う予定」「買った」の印・主のボタン「取りこむ」）。絞りこみは道の search params（`?status=`・`?purchase=`。`shelf-filter.ts`。知らない値は無視）に入れ、選ぶと道を置きかえる。探すと本棚の代わりに本ごとの結果を出し、マーカーに当たった所を押すと本の画面のそのマーカーへ（`#marker-<id>`） |
+| `/reading/books/new` | 本を足す（書名か ISBN で探す・候補を選ぶ・手で書く・状態〈最初は読んでいる途中〉・分かりたいこと・読む場所。書誌の出どころを書く） |
 | `/reading/import` | 取りこむ（GoodNotes の PDF か Kindle の書き出しの HTML を選ぶ〈名前と種類の印で見分ける〉・貼り付ける） |
 | `/reading/import/confirm` | 確かめてから入れる（件数・新しいマーカーの数・入れる本〈ファイルの名前に近い本を選んでおく。Kindle は書名が同じ本か、片方がもう片方を含む本〈副題の違い〉、なければ書名を入れた「新しく登録する」〉・「…」で終わるマーカーの数（出版社の上限で切れたかもしれないもの）・章の名前とコメントの付け先を直す・束で送る） |
-| `/reading/books/$bookId` | 本の画面（分かりたいこと・閉じた「マーカーのある章」〈章ごとの数。押すとその章へ〉・章ごとのマーカー・分かったこと・コメントを直す・? の印・消す・本の設定〈状態・読む場所・まとめる・消す〉）。道のハッシュ `#marker-<id>` があれば、そのマーカーへ移る |
+| `/reading/books/$bookId` | 本の画面（分かりたいこと・買う所〈買ったか・リンクを貼る／直す・「買う所を開く」「買った所を開く」〈開く先のドメインつき・新しいタブ・`rel="noopener noreferrer"`・リンクは書きかえない〉〉・取りこみで読んでいる途中にしたときの知らせ〈1回だけ〉・閉じた「マーカーのある章」〈章ごとの数。押すとその章へ〉・章ごとのマーカー・分かったこと・コメントを直す・? の印・消す・本の設定〈状態・読む場所・まとめる・消す〉）。道のハッシュ `#marker-<id>` があれば、そのマーカーへ移る |
 | `/reading/questions` | あとで調べる（調べる先〈ChatGPT・Claude・Google〉を選ぶ・「〇〇 で調べる」・分かったことを書く・閉じた「調べ終えたもの」） |
 
 - 外枠のナビは、読書記録の画面の中でだけ「本棚」（アイコン `list`）と「あとで調べる」（`search`）を出す（本のアイコンは外枠の共通の変更なので、別の共通の PR で足す）。
 - **調べる先**：URL の頭は約束（`RESEARCH_TARGETS`）に決め打ち。ChatGPT `https://chatgpt.com/?q=`・Claude `https://claude.ai/new?q=`・Google `https://www.google.com/search?q=`。調べる文（`buildResearchPrompt`：書名・分かりたいこと・章・マーカーの文・メモ）は、利用者のブラウザが開く URL に入るだけで、PaletKit からは送らない（AD-20）。URL が 2,000字をこえるときは開かずにコピーする。選んだ先は localStorage の `kanaeru.reading.research-target` に覚える（使えなければ ChatGPT）。
 - 書影は openBD にあるときだけ配信元から出し、なければ書名の頭の文字で仮の表紙（`Cover.tsx`）。
-- 読み取った中身は画面の中の置き場（`import-session.ts`）だけに持つ（道・保存場所に入れない。読み直したら消える）。
+- 読み取った中身は画面の中の置き場（`import-session.ts`）だけに持つ（道・保存場所に入れない。読み直したら消える）。取りこみで状態を読んでいる途中にした本も、同じ置き場で本の画面に渡す。
 
 ## 5. GoodNotes の PDF の読み方（端末の中。AD-34）
 
@@ -93,8 +93,8 @@
 
 ## 7. テスト
 
-- 約束：`packages/contracts/src/reading/*.test.ts`（上限・鍵・貼り付け・ISBN・そろえ方と当たった所・調べる文と URL・探す入力）。
+- 約束：`packages/contracts/src/reading/*.test.ts`（上限・鍵・貼り付け・ISBN・そろえ方と当たった所・調べる文と URL・探す入力・買う所のリンク）。
 - 表：`apps/api/src/modules/reading/schema.test.ts`（CHECK・一意・複合の外部キー・消し方を、表に直に書いて確かめる）。
-- 窓口：`routes.test.ts`（本・取りこみ・取りこみ直し・マーカー・まとめる・退会）・`search.test.ts`（探す・あとで調べる）・`catalog.test.ts`（出口を差しかえる）・`logging.test.ts`。
+- 窓口：`routes.test.ts`（本・取りこみ・取りこみ直し・マーカー・まとめる・退会）・`search.test.ts`（探す・あとで調べる）・`shelf.test.ts`（状態・本棚の並び・取りこみで読んでいる途中にする・買う所・まとめるときの引き継ぎ）・`catalog.test.ts`（出口を差しかえる）・`logging.test.ts`。
 - 画面：`apps/web/src/features/reading/*.test.tsx`・`import/*.test.ts`（見本の PDF を Node の pdf.js で読む・Kindle の見本の HTML を読む）。
-- E2E：`e2e/tests/reading.spec.ts`（見本の PDF をブラウザで読んで入れる・貼り付け・取りこみ直し・Kindle の見本を入れる・探す・あとで調べる・axe・CSP）。
+- E2E：`e2e/tests/reading.spec.ts`（見本の PDF をブラウザで読んで入れる・貼り付け・取りこみ直し・Kindle の見本を入れる・探す・あとで調べる・気になる本と買う所と本棚の絞りこみ・axe・CSP）。
