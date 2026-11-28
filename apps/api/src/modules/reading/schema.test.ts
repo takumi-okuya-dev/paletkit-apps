@@ -1,4 +1,4 @@
-// 読書記録の表の結合のテスト（本物の PostgreSQL・specs/reading/001-bookshelf-import/data-model.md）：長さの CHECK と約束の上限が
+// 読書記録の表の結合のテスト（本物の PostgreSQL・specs/reading/001-bookshelf-import・002-kindle-search の data-model.md）：長さの CHECK と約束の上限が
 // 食い違わない・選択肢と形（ISBN・書影の URL・ページ・鍵）・一意（本と鍵）・持ち主の違う本にマーカーを付けられない・消し方。
 // 窓口はまだないので、表に直に書いて確かめる（pr1。窓口は pr2）。
 import "@hono/zod-openapi";
@@ -189,6 +189,37 @@ describe("読書記録の表", () => {
     await expectRejected(() => insertMarker(bookId, { page: 0, dedupe_key: KEY_B }), CHECK);
     await expectRejected(() => insertMarker(bookId, { location: 0, dedupe_key: KEY_B }), CHECK);
     await expectRejected(() => insertMarker(bookId, { dedupe_key: "A".repeat(64) }), CHECK);
+  });
+
+  it("分かったことは null か 1〜2,000字で、調べた時刻と組で持つ（reading-002）", async () => {
+    const bookId = await insertBook();
+    const now = new Date().toISOString();
+    await insertMarker(bookId, {
+      learned: "📚".repeat(READING_MARKER_LIMITS.learned),
+      researched_at: now,
+    });
+    await insertMarker(bookId, { dedupe_key: "1".padStart(64, "0") });
+    await expectRejected(
+      () =>
+        insertMarker(bookId, {
+          learned: "📚".repeat(READING_MARKER_LIMITS.learned + 1),
+          researched_at: now,
+          dedupe_key: KEY_B,
+        }),
+      CHECK,
+    );
+    await expectRejected(
+      () => insertMarker(bookId, { learned: "", researched_at: now, dedupe_key: KEY_B }),
+      CHECK,
+    );
+    await expectRejected(
+      () => insertMarker(bookId, { learned: "分かった", dedupe_key: KEY_B }),
+      CHECK,
+    );
+    await expectRejected(
+      () => insertMarker(bookId, { researched_at: now, dedupe_key: KEY_B }),
+      CHECK,
+    );
   });
 
   it("マーカーは文かコメントのどちらかがある", async () => {

@@ -3,6 +3,7 @@ export {
   READING_BOOK_LIMITS,
   READING_IMPORT_LIMITS,
   READING_MARKER_LIMITS,
+  READING_SEARCH_LIMITS,
   countChars,
 } from "./limits.ts";
 export {
