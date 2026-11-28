@@ -2,6 +2,8 @@
 // GoodNotes の見本の PDF（架空の文）を端末の中で読んで確かめの画面から入れ、本の画面に章ごとに並ぶ。貼り付けで取りこみ、
 // 同じ PDF を取りこみ直しても「新しいマーカー 0」。本棚・本を足す・取りこむ・確かめ・本の画面を、両方の幅で axe（WCAG 2.2 AA）・
 // CSP（pdf.js の worker と CMap は自分のドメインから。CSP の違反がない）・横のスクロールで確かめる。
+// reading-002：Kindle の見本の HTML（架空の文）を取りこみ（書名で新しい本を登録）、本棚で探して当たったマーカーへ移り、
+// あとで調べるで「調べる」の行き先を確かめ、分かったことを書く。本棚の結果・本の画面・あとで調べるも axe で確かめる。
 // 書誌の検索は外の API を呼ぶので、ここでは使わない（窓口の結合のテストで、出口を差しかえて確かめる）。
 // 読書記録のアプリは、台帳に行がない間は運営者だけに見える（AD-16）。始めに運営者として「公開」にし、終わりに「切」に戻す。
 // DB は消さない（LINE のユーザー ID に幅と時刻を入れて、前の回と見分ける）。書名とマーカーの文は、どれも架空のもの。
@@ -19,6 +21,14 @@ const ORIGIN = { origin: E2E_WEB_URL };
 const SAMPLE_PDF = fileURLToPath(
   new URL(
     "../../apps/web/src/features/reading/import/__fixtures__/goodnotes-sample.pdf",
+    import.meta.url,
+  ),
+);
+
+/** Kindle の見本の書き出し（架空の文・ハイライト3つ・メモ1つ）。 */
+const SAMPLE_KINDLE = fileURLToPath(
+  new URL(
+    "../../apps/web/src/features/reading/import/__fixtures__/kindle-ja.html",
     import.meta.url,
   ),
 );
@@ -150,12 +160,80 @@ test("本を足し、GoodNotes の PDF と貼り付けで取りこみ、本の�
   await page.getByRole("button", { name: "確かめる" }).click();
   await page.getByRole("combobox", { name: "本" }).selectOption({ label: "見本の本" });
   await page.getByRole("button", { name: "入れる", exact: true }).click();
-  await expect(page.getByText("貼り付けた見本の文")).toBeVisible();
-  await expect(page.getByText("あとで調べる").first()).toBeVisible();
+  const pasted = page.getByRole("listitem").filter({ hasText: "貼り付けた見本の文" });
+  await expect(pasted).toBeVisible();
+  // 「?」で始まるコメントには、あとで調べるの印が付く（印を外すボタンが出る）
+  await expect(pasted.getByRole("button", { name: "印を外す" })).toBeVisible();
 
   // 本棚：マーカーの数
   await page.goto("/reading");
   await expect(page.getByRole("listitem", { name: "見本の本" })).toContainText("マーカー 4");
   await checkPage(page, "本棚");
+  expect(await readCspViolations()).toEqual([]);
+});
+
+test("Kindle の書き出しを取りこみ、すべての本から探し、あとで調べるで分かったことを書く", async ({
+  page,
+}, testInfo) => {
+  const readCspViolations = await collectCspViolations(page);
+  const tag = testInfo.project.name === "mobile" ? "b4" : "b3";
+  const lineUserId = `U${(tag + Date.now().toString(16)).padStart(32, "0")}`;
+  const login = await page.request.post("/api/v1/auth/test-login", {
+    data: { lineUserId, displayName: `Kindle で読む人（${testInfo.project.name}）` },
+    headers: ORIGIN,
+  });
+  expect(login.status()).toBe(200);
+
+  // Kindle の見本の HTML を取りこむ（書名が同じ本がないので、書名を入れた「新しく登録する」になる）
+  await page.goto("/reading/import");
+  await page.getByLabel("ファイルを選ぶ").setInputFiles(SAMPLE_KINDLE);
+  await expect(page.getByRole("heading", { level: 1, name: "読み取りました" })).toBeVisible();
+  await expect(page.getByText(/マーカー 3・コメント 1・「\?」 1/u)).toBeVisible();
+  await expect(page.getByText(/「…」で終わるマーカーが1件あります/u)).toBeVisible();
+  await expect(page.getByRole("textbox", { name: /新しく登録する本の書名/u })).toHaveValue(
+    "見本のネットワーク入門",
+  );
+  await checkPage(page, "確かめてから入れる（Kindle）");
+  await page.getByRole("button", { name: "入れる", exact: true }).click();
+
+  // 本の画面：マーカーのある章
+  await expect(
+    page.getByRole("heading", { level: 1, name: "見本のネットワーク入門" }),
+  ).toBeVisible();
+  await page.getByText("マーカーのある章（2）").click();
+  await page.getByRole("button", { name: "2章　サービス" }).click();
+  // 見本は、ページのない見出しが本の頭に並ぶので、同じ章が2か所に出る（押すと最初のまとまりへ移る）
+  await expect(
+    page.getByRole("heading", { level: 2, name: /^2章\s*サービス/u }).first(),
+  ).toBeFocused();
+  await checkPage(page, "本の画面（Kindle）");
+
+  // 本棚で探す：大文字で探しても当たり、押すとそのマーカーへ移る
+  await page.goto("/reading");
+  await page.getByRole("searchbox", { name: "探す言葉" }).fill("BRIDGE");
+  await page.getByRole("button", { name: "探す" }).click();
+  await expect(page.getByRole("heading", { name: "探した結果（1冊・1件）" })).toBeVisible();
+  expect(page.url()).not.toContain("BRIDGE");
+  await checkPage(page, "本棚（探した結果）");
+  await page.getByRole("link", { name: /コメント：.*bridge/u }).click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "見本のネットワーク入門" }),
+  ).toBeVisible();
+  await expect(page.locator("li[id^='marker-']:focus")).toContainText(
+    "Pod には1つずつ見本の IP が付く。",
+  );
+
+  // あとで調べる：調べる先の URL と、分かったことを書く
+  await page.goto("/reading/questions");
+  await expect(page.getByRole("heading", { level: 1, name: "あとで調べる" })).toBeVisible();
+  const research = page.getByRole("link", { name: /ChatGPT で調べる/u });
+  await expect(research).toHaveAttribute("href", /^https:\/\/chatgpt\.com\/\?q=/u);
+  await expect(research).toHaveAttribute("target", "_blank");
+  await checkPage(page, "あとで調べる");
+  await page.getByRole("button", { name: "分かったことを書く" }).click();
+  await page.getByRole("textbox", { name: "分かったこと" }).fill("見本の分かったこと");
+  await page.getByRole("button", { name: "調べた" }).click();
+  await expect(page.getByText("調べ終えたもの（1件）")).toBeVisible();
+  await expect(page.getByText("調べていないものはありません。")).toBeVisible();
   expect(await readCspViolations()).toEqual([]);
 });

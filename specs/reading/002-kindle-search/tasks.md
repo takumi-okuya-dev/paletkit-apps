@@ -16,7 +16,7 @@
 - [x] T005 `apps/api/src/modules/reading/schema.ts` の `readingMarker` に `learned`（text）・`researchedAt`（timestamptz）と CHECK 2つ・索引 `(owner_account_id, question, researched_at)` を足す
 - [x] T006 `pnpm db:generate --name reading_research` を流し、できた SQL を読む（列と CHECK と索引を足すだけであること）。`pnpm db:migrate`・`pnpm db:check`
 - [x] T007 [P] 文書：`docs/apps/reading.md` の表に2つの列を足す
-- [ ] T008 `pnpm check` を流し、結果を PR に書く。DB の変更の PR なので、ラベル `run-ci` を付ける
+- [x] T008 `pnpm check` を流し、結果を PR に書く。DB の変更の PR なので、ラベル `run-ci` を付ける
 
 ## Phase 2: 約束（PR `feature/reading-002-pr2-kindle-search`）
 
@@ -29,7 +29,7 @@
 - [x] T012 [P] [US1] 架空の見本：`apps/web/src/features/reading/import/__fixtures__/kindle-en.html`・`kindle-ja.html`（T002 の形を写した架空の文。章2つ・ハイライト3つ・メモ1つ・ページのある本とない本の見出し・「Highlight(」の空白の揺れ・「…」で終わるもの）
 - [X] T013 [P] [US1] 読み方のテストを先に書く：`import/kindle.test.ts`（R2 の決まりをひとつずつ。英語と日本語の見本で同じ結果・メモだけ・Kindle でない HTML はエラー・スクリプトの要素があっても動かない）
 - [X] T014 [US1] `apps/web/src/features/reading/import/kindle.ts`：`readKindleHtml(text)` が `{ title, author, markers, truncatedCount }` を返す（`ImportedMarker` と同じ形。DOMParser・textContent だけ）
-- [ ] T015 [P] [US1] Web のノートブックの貼り付けのテストと読み方：`import/kindle-notebook.ts`・`kindle-notebook.test.ts`（R3）
+- [ ] T015 [P] [US1] 【後回し：Web のノートブックの実物の形を確かめてから】Web のノートブックの貼り付けのテストと読み方：`import/kindle-notebook.ts`・`kindle-notebook.test.ts`（R3）
 - [x] T016 [US1] 画面：`ImportPage.tsx` の「ファイルを選ぶ」で、HTML なら `readKindleHtml`、PDF なら `readGoodNotesPdf` に分ける（`accept` に `.html`）。貼り付けは、Web のノートブックの形なら `kindle-notebook`、そうでなければ reading-001 の貼り付けで読む。下書きに書名を入れ、確かめの画面の `guessBook` に書名を使う。「切れたかもしれない」数を確かめの画面に出す。テストを `ImportPage.test.tsx`・`ConfirmImportPage.test.tsx` に足す。取りこみの `source` は `kindle`
 
 ## Phase 4: User Story 2 - すべての本をまたいで探す (Priority: P1)
@@ -53,8 +53,8 @@
 ## Phase 7: 仕上げ
 
 - [x] T026 [P] ログのテスト：`logging.test.ts` に、探す言葉と分かったことを足す
-- [ ] T027 [P] E2E：`e2e/tests/reading.spec.ts` に、Kindle の見本の HTML を取りこむ・探す・あとで調べるの流れと axe を足す
-- [ ] T028 [P] 文書：`docs/apps/reading.md` に窓口・画面・Kindle の読み方・調べる先を足す
+- [x] T027 [P] E2E：`e2e/tests/reading.spec.ts` に、Kindle の見本の HTML を取りこむ・探す・あとで調べるの流れと axe を足す
+- [x] T028 [P] 文書：`docs/apps/reading.md` に窓口・画面・Kindle の読み方・調べる先を足す
 - [ ] T029 `pnpm check` を流し、結果を PR に書く
 - [ ] T030 持ち主の iPhone で、Kindle の書き出しの取りこみと、3つの調べる先が文の入った状態で開くかを確かめる
 
