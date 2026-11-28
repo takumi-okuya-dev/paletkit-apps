@@ -10,14 +10,14 @@
 
 ## Phase 1: 状態を広げ、列を足す（PR `feature/reading-003-pr1-status-purchase`）
 
-- [ ] T002 [P] 約束：`packages/contracts/src/reading/options.ts` の `READING_BOOK_STATUSES` を `["reading", "to_read", "interested", "finished", "dropped"]`、`READING_BOOK_STATUS_LABELS` を「読んでいる途中・これから読む・気になる・読んだ・やめた」にする。`READING_PURCHASE_STATUSES = ["none", "planned", "bought"]` と `READING_PURCHASE_STATUS_LABELS`（なし・買う予定・買った）を足し、`index.ts` から出す。テストを直す
-- [ ] T003 [P] 約束：`packages/contracts/src/reading/limits.ts` に `READING_BOOK_LIMITS.purchaseUrl = 2_000` を足し、`limits.test.ts` を直す
-- [ ] T004 結合のテストを先に書く：`apps/api/src/modules/reading/schema.test.ts` に、状態は5つだけ（`'reading', 'to_read', 'interested', 'finished', 'dropped'`）・`purchase_status` は `'none', 'planned', 'bought'` で既定 `none`・`purchase_url` は null か「`https://` で始まる 2,000字まで」を足す。約束の選択肢と CHECK の並びの見張りに `READING_PURCHASE_STATUSES` を足す
-- [ ] T005 `apps/api/src/modules/reading/schema.ts` の `readingBook`：`reading_book_status_check` を5つに広げ、`purchaseStatus`（text not null default `'none'`・CHECK `reading_book_purchase_status_check`）と `purchaseUrl`（text・CHECK `reading_book_purchase_url_check`：`left(purchase_url, 8) = 'https://' and char_length(purchase_url) <= 2000`）を足す。列の説明のコメントを直す
-- [ ] T006 `pnpm db:generate --name reading_status_purchase` を流し、できた SQL を読む（CHECK の置きかえと列を足すだけで、データを書きかえないこと）。`pnpm db:migrate`・`pnpm db:check`
-- [ ] T007 [P] 画面の言葉が変わったテストを直す（`BookPage.test.tsx` など「読んでいる」「読み終えた」を見ているもの）。本棚（`ShelfPage.tsx`）はこの PR では変えない（research R1 の受け入れること）
-- [ ] T008 [P] 文書：`docs/apps/reading.md` の表に状態の5つと2つの列を足す
-- [ ] T009 `pnpm check` を流し、結果を PR に書く。DB の変更の PR なので、ラベル `run-ci` を付ける
+- [x] T002 [P] 約束：`packages/contracts/src/reading/options.ts` の `READING_BOOK_STATUSES` を `["reading", "to_read", "interested", "finished", "dropped"]`、`READING_BOOK_STATUS_LABELS` を「読んでいる途中・これから読む・気になる・読んだ・やめた」にする。`READING_PURCHASE_STATUSES = ["none", "planned", "bought"]` と `READING_PURCHASE_STATUS_LABELS`（なし・買う予定・買った）を足し、`index.ts` から出す。テストを直す
+- [x] T003 [P] 約束：`packages/contracts/src/reading/limits.ts` に `READING_BOOK_LIMITS.purchaseUrl = 2_000` を足し、`limits.test.ts` を直す
+- [x] T004 結合のテストを先に書く：`apps/api/src/modules/reading/schema.test.ts` に、状態は5つだけ（`'reading', 'to_read', 'interested', 'finished', 'dropped'`）・`purchase_status` は `'none', 'planned', 'bought'` で既定 `none`・`purchase_url` は null か「`https://` で始まる 2,000字まで」を足す。約束の選択肢と CHECK の並びの見張りに `READING_PURCHASE_STATUSES` を足す
+- [x] T005 `apps/api/src/modules/reading/schema.ts` の `readingBook`：`reading_book_status_check` を5つに広げ、`purchaseStatus`（text not null default `'none'`・CHECK `reading_book_purchase_status_check`）と `purchaseUrl`（text・CHECK `reading_book_purchase_url_check`：`left(purchase_url, 8) = 'https://' and char_length(purchase_url) <= 2000`）を足す。列の説明のコメントを直す
+- [x] T006 `pnpm db:generate --name reading_status_purchase` を流し、できた SQL を読む（CHECK の置きかえと列を足すだけで、データを書きかえないこと）。`pnpm db:migrate`・`pnpm db:check`
+- [x] T007 [P] 画面の言葉が変わったテストを直す（`BookPage.test.tsx` など「読んでいる」「読み終えた」を見ているもの）。本棚（`ShelfPage.tsx`）は、読んだ・やめた以外の本を「読んでいる本」に出すだけにする（research R1。絞りこみは pr2）
+- [x] T008 [P] 文書：`docs/apps/reading.md` の表に状態の5つと2つの列を足す
+- [x] T009 `pnpm check` を流し、結果を PR に書く。DB の変更の PR なので、ラベル `run-ci` を付ける
 
 ## Phase 2: 約束の入力と答え（PR `feature/reading-003-pr2-shelf-purchase` の始め）
 
@@ -34,8 +34,8 @@
 
 - [ ] T015 [P] [US2] 結合のテストを先に書く：状態を選んで足す（`interested` で足すとマーカー0件の `interested`・選ばなければ `reading`）・`to_read` の本に取りこむと `reading` になり `startedReading: true`、2つめの束は `false`・`finished` の本に取りこんでも `finished` のまま `startedReading: false`
 - [ ] T016 [US2] `repository.ts`：`insertBook` が `status` を受ける（なければ `reading`）。`importMarkers` の本の行を新しくする所で `status = case when status in ('to_read', 'interested') then 'reading' else status end` にし、変えたかを `startedReading` で返す（research R4）
-- [ ] T017 [P] [US2] 画面のテストを先に書く：`AddBookPage.test.tsx`（状態の選択肢・最初は読んでいる途中・「気になる」を選んで足すと `status: "interested"` を送る）・`ConfirmImportPage.test.tsx`（束のどれかが `startedReading: true` なら、終えた知らせに「状態を「読んでいる途中」にしました」）・`BookPage.test.tsx`（マーカーがないとき「まだマーカーがありません。読み始めたら取りこめます。」と「取りこむ」）
-- [ ] T018 [US2] 画面：`AddBookPage.tsx` に状態の ChoiceChips（5つ・最初は `reading`）。`ConfirmImportPage.tsx` の終えた知らせ。`BookPage.tsx` のマーカーがないときの案内
+- [ ] T017 [P] [US2] 画面のテストを先に書く：`AddBookPage.test.tsx`（状態の選択肢・最初は読んでいる途中・「気になる」を選んで足すと `status: "interested"` を送る）・`ConfirmImportPage.test.tsx`（束のどれかが `startedReading: true` なら、本の画面で知らせるよう `import-session.ts` に覚える）・`BookPage.test.tsx`（覚えていれば「マーカーを取りこんだので、状態を「読んでいる途中」にしました。」を1回だけ）・`BookPage.test.tsx`（マーカーがないとき「まだマーカーがありません。読み始めたら取りこめます。」と「取りこむ」）
+- [ ] T018 [US2] 画面：`AddBookPage.tsx` に状態の ChoiceChips（5つ・最初は `reading`）。`ConfirmImportPage.tsx` で覚え、`BookPage.tsx` で1回だけ知らせる。`BookPage.tsx` のマーカーがないときの案内
 
 ## Phase 5: User Story 3 - 本棚を状態で絞りこむ (Priority: P1)
 

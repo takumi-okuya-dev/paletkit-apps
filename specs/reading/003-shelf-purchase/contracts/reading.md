@@ -26,4 +26,4 @@
 | `/reading` | search params `status`（5つのどれか）・`purchase`（`planned`・`bought`）。どちらもなければ「すべて」。知らない値は無視する |
 | `/reading/books/new` | 状態の選択肢（最初は読んでいる途中） |
 | `/reading/books/{bookId}` | 「買う所」のまとまり：買ったか（なし・買う予定・買った）・リンクの欄と保存・リンクを開くボタン（開く先のドメインつき・新しいタブ）。マーカーがなければ「まだマーカーがありません。読み始めたら取りこめます。」と「取りこむ」 |
-| `/reading/import/confirm` | 終えた知らせに、状態を読んでいる途中に変えたこと（`startedReading` のどれかが true のとき） |
+| `/reading/import/confirm` | 束の答えの `startedReading` のどれかが true なら、入れ終えて移る本の画面で「マーカーを取りこんだので、状態を「読んでいる途中」にしました。」を1回だけ出す（画面の中の置き場 `import-session.ts` で渡す） |
