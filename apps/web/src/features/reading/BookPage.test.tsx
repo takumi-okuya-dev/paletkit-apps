@@ -1,13 +1,16 @@
 // 本の画面：分かりたいこと・章ごとに本の中の順・コメントを直す（? で印）・印の付け外し・マーカーを消す前に確かめる・本の設定。
+// reading-002：マーカーのある章と章ごとの数（押すとその章へ）・分かったこと・道のハッシュのマーカーへ移る。
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderWithRouter } from "../../lib/testing.tsx";
-import { BookPage, groupByChapter } from "./BookPage.tsx";
+import { BookPage, chapterCounts, groupByChapter } from "./BookPage.tsx";
 import { BOOK, BOOK_ID, SUMMARY, stubReadingApi } from "./test-api.ts";
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  window.location.hash = "";
 });
 
 /**
@@ -82,6 +85,52 @@ describe("本の画面", () => {
         `/api/v1/reading/markers/${BOOK.markers[0]?.id}`,
       );
     });
+  });
+
+  it("マーカーのある章と数を出し、押すとその章の見出しへ移る。分かったことを出す", async () => {
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    const [a, b] = BOOK.markers as [(typeof BOOK.markers)[number], (typeof BOOK.markers)[number]];
+    stubReadingApi((request) =>
+      request.path === `/api/v1/reading/books/${BOOK_ID}`
+        ? Response.json({
+            ...BOOK,
+            markers: [
+              a,
+              { ...b, learned: "見本の分かったこと", researchedAt: "2026-11-28T10:00:00.000Z" },
+            ],
+          })
+        : undefined,
+    );
+    const user = userEvent.setup();
+    renderWithRouter(<BookPage bookId={BOOK_ID} />);
+    expect(await screen.findByText("見本の分かったこと")).toBeVisible();
+    await user.click(screen.getByText("マーカーのある章（2）"));
+    await user.click(screen.getByRole("button", { name: "3章 見本の窓口" }));
+    const heading = screen.getByRole("heading", { name: /^3章 見本の窓口/ });
+    expect(heading).toHaveFocus();
+    expect(scroll).toHaveBeenCalled();
+  });
+
+  it("道のハッシュ #marker-<id> があれば、そのマーカーへ移る", async () => {
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    const target = BOOK.markers[1]?.id ?? "";
+    window.location.hash = `#marker-${target}`;
+    stub();
+    renderWithRouter(<BookPage bookId={BOOK_ID} />);
+    await screen.findByText("見本のマーカーの文 B");
+    await waitFor(() => expect(document.getElementById(`marker-${target}`)).toHaveFocus());
+    expect(scroll).toHaveBeenCalledWith({ block: "start" });
+  });
+
+  it("章ごとの数は、離れて出てきた同じ章を1つに数える", () => {
+    const [a, b] = BOOK.markers as [(typeof BOOK.markers)[number], (typeof BOOK.markers)[number]];
+    expect(chapterCounts([a, b, { ...a, id: "x" }, { ...b, id: "y", chapter: null }])).toEqual([
+      { name: "2章 見本の通信", count: 2 },
+      { name: "3章 見本の窓口", count: 1 },
+      { name: null, count: 1 },
+    ]);
   });
 
   it("章のまとまりは、離れて出てきた同じ章を別にする", () => {

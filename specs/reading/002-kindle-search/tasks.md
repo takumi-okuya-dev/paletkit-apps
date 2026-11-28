@@ -36,19 +36,19 @@
 
 - [x] T017 [P] [US2] 窓口のテストを先に書く：`routes.test.ts`「探す」（かな・全角・大文字・記号・本ごと・1冊20件と全体100件・ほかの人の記録に当たらない・消したマーカーに当たらない・空は 400）
 - [x] T018 [US2] `apps/api/src/modules/reading/search.ts`（R5：本人の本と消していないマーカーを読み、`findMatches` で当たりを確かめる）と、`routes.ts` に `POST /search`
-- [ ] T019 [P] [US2] 画面のテストを先に書く：`ShelfPage.test.tsx`（探す欄・結果が本ごと・当たった所・押すと `/reading/books/$bookId#marker-<id>`・URL に言葉が出ない）
-- [ ] T020 [US2] 画面：`SearchResults.tsx` と、`ShelfPage.tsx` の上に探す欄（見本の1）。`BookPage.tsx` は道のハッシュ `#marker-<id>` のマーカーへ移る
+- [x] T019 [P] [US2] 画面のテストを先に書く：`ShelfPage.test.tsx`（探す欄・結果が本ごと・当たった所・押すと `/reading/books/$bookId#marker-<id>`・URL に言葉が出ない）
+- [x] T020 [US2] 画面：`SearchResults.tsx` と、`ShelfPage.tsx` の上に探す欄（見本の1）。`BookPage.tsx` は道のハッシュ `#marker-<id>` のマーカーへ移る
 
 ## Phase 5: User Story 3 - あとで調べる (Priority: P2)
 
 - [x] T021 [P] [US3] 窓口のテストを先に書く：`routes.test.ts`「あとで調べる」（`GET /questions` の並び・`learned` を入れると `researchedAt`・空で両方消える・取りこみ直しで消えない・まとめるとまとめ先が空なら元の値・ほかの人のマーカーは 404）
 - [x] T022 [US3] `routes.ts` に `GET /questions`。`repository.ts` の `updateMarker` に `learned`、`mergeBooks` の ON CONFLICT に `learned`・`researched_at`（まとめ先が空なら元）を足す
-- [ ] T023 [P] [US3] 画面のテストを先に書く：`QuestionsPage.test.tsx`（並び・調べる先の選び方を端末に覚える〈localStorage が使えなくても動く〉・「調べる」のリンクの URL と新しいタブ・長いときはコピー・URL に入る知らせ・分かったことを書いて「調べた」・閉じた「調べ終えたもの」）
-- [ ] T024 [US3] 画面：`QuestionsPage.tsx`（見本の5）と道 `/reading/questions`・`nav-items.ts` に「あとで調べる」（アイコン `search`）。`BookPage.tsx` のマーカーに分かったことを出す
+- [x] T023 [P] [US3] 画面のテストを先に書く：`QuestionsPage.test.tsx`（並び・調べる先の選び方を端末に覚える〈localStorage が使えなくても動く〉・「調べる」のリンクの URL と新しいタブ・長いときはコピー・URL に入る知らせ・分かったことを書いて「調べた」・閉じた「調べ終えたもの」）
+- [x] T024 [US3] 画面：`QuestionsPage.tsx`（見本の5）と道 `/reading/questions`・`nav-items.ts` に「あとで調べる」（アイコン `search`）。`BookPage.tsx` のマーカーに分かったことを出す
 
 ## Phase 6: User Story 4 - どの章を読んだか (Priority: P3)
 
-- [ ] T025 [US4] `BookPage.tsx` の上に「マーカーのある章 N」と章ごとの数（押すとその章の見出しへ）。テストを `BookPage.test.tsx` に足す
+- [x] T025 [US4] `BookPage.tsx` の上に「マーカーのある章 N」と章ごとの数（押すとその章の見出しへ）。テストを `BookPage.test.tsx` に足す
 
 ## Phase 7: 仕上げ
 

@@ -1,5 +1,5 @@
 // 読書記録の窓口の呼び出し（型は apps/api/src/client.ts の ModuleRoutes["reading"] から import type で読む）。
-// 読み書きは lib/api.ts の request を通す（エラーの読み方をそろえる）。書誌の検索の言葉は POST の本文で送り、URL に載せない。
+// 読み書きは lib/api.ts の request を通す（エラーの読み方をそろえる）。書誌の検索の言葉と探す言葉は POST の本文で送り、URL に載せない。
 import type {
   BookCreateInput,
   BookUpdateInput,
@@ -126,4 +126,21 @@ export function updateMarker(markerId: string, input: MarkerUpdateInput) {
  */
 export function deleteMarker(markerId: string) {
   return request(() => readingApi().markers[":markerId"].$delete({ param: { markerId } }));
+}
+
+/**
+ * すべての本をまたいで探す。
+ * @param query 探す言葉
+ * @returns 本ごとの当たった所
+ */
+export function searchReading(query: string) {
+  return request(() => readingApi().search.$post({ json: { query } }));
+}
+
+/**
+ * あとで調べるの一覧。
+ * @returns マーカーと本（調べていないものが先）
+ */
+export function fetchQuestions() {
+  return request(() => readingApi().questions.$get());
 }
