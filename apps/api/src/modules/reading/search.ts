@@ -95,18 +95,19 @@ export async function searchMarkers(
   let truncated = false;
   for (const book of books) {
     const hits: SearchHit[] = [];
-    const candidates = [
-      firstHit(null, "title", book.title, query),
-      firstHit(null, "want", book.want, query),
-    ];
-    for (const marker of markersOf.get(book.id) ?? []) {
-      candidates.push(
-        firstHit(marker.id, "text", marker.text, query) ??
+    // 当たりは1つずつ確かめ、上限をこえる当たりが1つ見つかったら、その本の残りは確かめない（全体の上限なら、残りの本も）
+    const candidates: (() => SearchHit | undefined)[] = [
+      () => firstHit(null, "title", book.title, query),
+      () => firstHit(null, "want", book.want, query),
+      ...(markersOf.get(book.id) ?? []).map(
+        (marker) => () =>
+          firstHit(marker.id, "text", marker.text, query) ??
           firstHit(marker.id, "comment", marker.comment, query) ??
           firstHit(marker.id, "learned", marker.learned, query),
-      );
-    }
-    for (const hit of candidates) {
+      ),
+    ];
+    for (const check of candidates) {
+      const hit = check();
       if (!hit) continue;
       if (hits.length >= SEARCH_LIMITS.perBook || total >= SEARCH_LIMITS.total) {
         truncated = true;
@@ -116,7 +117,7 @@ export async function searchMarkers(
       total += 1;
     }
     if (hits.length > 0) results.push({ book: { id: book.id, title: book.title }, hits });
-    if (total >= SEARCH_LIMITS.total && truncated) break;
+    if (truncated && total >= SEARCH_LIMITS.total) break;
   }
   return { books: results, truncated };
 }

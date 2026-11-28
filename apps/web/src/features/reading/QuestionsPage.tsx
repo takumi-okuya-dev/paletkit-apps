@@ -105,13 +105,18 @@ function QuestionCard({ item, target }: QuestionCardProps) {
   const label = RESEARCH_TARGETS[target].label;
 
   /** 調べる文をコピーする（URL が長すぎるとき）。 */
-  const copy = () => {
-    void navigator.clipboard
-      .writeText(prompt)
-      .then(() =>
-        setNotice({ tone: "success", text: `コピーしました。${label} を開いて貼ってください。` }),
-      )
-      .catch(() => setNotice({ tone: "danger", text: "コピーできませんでした。" }));
+  const copy = async () => {
+    try {
+      // クリップボードが使えない画面（http・アプリの中の画面など）では navigator.clipboard がない
+      if (!("clipboard" in navigator)) throw new Error("クリップボードが使えません。");
+      await navigator.clipboard.writeText(prompt);
+      setNotice({ tone: "success", text: `コピーしました。${label} を開いて貼ってください。` });
+    } catch {
+      setNotice({
+        tone: "danger",
+        text: "コピーできませんでした。この画面ではコピーが使えません。",
+      });
+    }
   };
 
   /**
@@ -207,7 +212,7 @@ function QuestionCard({ item, target }: QuestionCardProps) {
               <span className="sr-only">（新しいタブで開きます）</span>
             </a>
           ) : (
-            <Button size="small" onClick={copy}>
+            <Button size="small" onClick={() => void copy()}>
               調べる文をコピー
             </Button>
           )}

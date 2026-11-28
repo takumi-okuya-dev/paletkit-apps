@@ -99,14 +99,13 @@ export function pageAndLocation(heading: string): { page?: number; location?: nu
 }
 
 /**
- * 本の中の並びの番号（ページがあればページ × 100,000 ＋ 位置、なければ位置）。
- * @param page ページ
+ * 本の中の並びの番号（位置。位置は本の頭からいつも増えるので、ページのない見出し〈前書き・付録など〉と混ざっても順がずれない。
+ * 位置がなければ書き出しの中の順）。ページは画面に出すのと、重なりの鍵に使う。
  * @param location 位置
- * @param order 書き出しの中の順（どちらもないとき）
+ * @param order 書き出しの中の順（位置がないとき）
  * @returns 並びの番号
  */
-function positionOf(page: number | undefined, location: number | undefined, order: number): number {
-  if (page !== undefined) return page * 100_000 + Math.min(location ?? order, 99_999);
+function positionOf(location: number | undefined, order: number): number {
   return location ?? order;
 }
 
@@ -170,7 +169,7 @@ export function readKindleHtml(html: string): KindleResult {
         ...(chapter !== undefined ? { chapter } : {}),
         ...(page !== undefined ? { page } : {}),
         ...(location !== undefined ? { location } : {}),
-        position: positionOf(page, location, order),
+        position: positionOf(location, order),
         question: isQuestionComment(body),
       });
       last = undefined;
@@ -178,10 +177,14 @@ export function readKindleHtml(html: string): KindleResult {
       continue;
     }
     // ページをまたいで引いたハイライトは、ページの区切りで2つに分かれて書き出される（2026-11-28 に実物で確かめた）。
-    // 直前のハイライトが同じ章で、位置が続いていて（差が1まで）、文の終わりで終わっていなければ、1つにつなぐ
+    // 直前のハイライトが同じ章で、ページが1つ進み、位置が続いていて（差が1まで）、文の終わりで終わっていなければ、1つにつなぐ。
+    // ページが同じなら、同じ段落の別のハイライト（位置が同じことがある）なので、つながない
     if (
       lastHighlight &&
       lastHighlight.chapter === chapter &&
+      page !== undefined &&
+      lastHighlight.page !== undefined &&
+      page === lastHighlight.page + 1 &&
       location !== undefined &&
       lastHighlight.location !== undefined &&
       location - lastHighlight.location >= 0 &&
@@ -198,7 +201,7 @@ export function readKindleHtml(html: string): KindleResult {
       ...(chapter !== undefined ? { chapter } : {}),
       ...(page !== undefined ? { page } : {}),
       ...(location !== undefined ? { location } : {}),
-      position: positionOf(page, location, order),
+      position: positionOf(location, order),
       question: false,
     };
     markers.push(marker);

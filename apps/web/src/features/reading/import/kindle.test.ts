@@ -34,11 +34,8 @@ describe("Kindle の書き出しの読み方", () => {
     expect(second?.chapter).toMatch(/2/u);
     expect(third).toMatchObject({ location: 1900 });
     expect(third?.page).toBeUndefined();
-    expect(result.markers.map((marker) => marker.position)).toEqual([
-      9 * 100_000 + 55,
-      1203 * 100_000 + 1820,
-      1900,
-    ]);
+    // 並びは位置（ページのない見出しが混ざっても、本の中の順がずれない）
+    expect(result.markers.map((marker) => marker.position)).toEqual([55, 1820, 1900]);
     expect(result.truncatedCount).toBe(1);
   });
 
@@ -81,6 +78,15 @@ describe("Kindle の書き出しの読み方", () => {
       location: 202,
     });
     expect(markers[1]).toMatchObject({ text: "次の文。", page: 4, location: 203 });
+  });
+
+  it("同じページの、位置が同じか続くハイライトは、文の途中で終わっていてもつながない（同じ段落の別のハイライト）", () => {
+    const html = `<div class="bookTitle">見本</div>
+      <div class="noteHeading">Highlight(<span class="highlight_yellow">yellow</span>) - Page 9 · Location 55</div><div class="noteText">TCP</div>
+      <div class="noteHeading">Highlight(<span class="highlight_yellow">yellow</span>) - Page 9 · Location 55</div><div class="noteText">UDP</div>
+      <div class="noteHeading">Highlight(<span class="highlight_yellow">yellow</span>) - Location 56</div><div class="noteText">ページのない見出し</div>`;
+    const { markers } = readKindleHtml(html);
+    expect(markers.map((marker) => marker.text)).toEqual(["TCP", "UDP", "ページのない見出し"]);
   });
 
   it("日本語の字どうしの間の空白を除く（英語の間の空白は残す）", () => {

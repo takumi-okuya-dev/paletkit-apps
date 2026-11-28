@@ -1,10 +1,15 @@
 // 探すときのそろえ方と、当たった所（specs/reading/002-kindle-search/research.md R5）。zod を読まない。
 // そろえ方は NFKC → カタカナをひらがなに → 小文字。当たった所は、もとの文の中の位置で返す（NFKC は字の数を変えるので、
 // そろえた文の位置でもとの文を切らない）。人物メモと同じ考え方を、読書記録の約束に置く（領域どうしで共通にしない。AD-18）。
+// 字は、もとの字と、その後ろに続く結合の印（濁点・半濁点など。半角カナの ﾞ ﾟ も含む）を1つのまとまりとしてそろえる
+// （1字ずつ NFKC にすると、「ﾃﾞ」や分解された「テ゛」が「で」にならない）。
+
+/** 字のまとまり（もとの字＋後ろに続く結合の印。先頭が結合の印なら、それだけで1つ）。 */
+const CLUSTER = /\P{M}[\p{M}\uFF9E\uFF9F]*|[\p{M}\uFF9E\uFF9F]+/gsu;
 
 /**
- * 1字をそろえる（NFKC → カタカナをひらがなに → 小文字）。
- * @param char 1字（コードポイント）
+ * 字のまとまりをそろえる（NFKC → カタカナをひらがなに → 小文字）。
+ * @param char 字のまとまり
  * @returns そろえた字（字の数が変わることがある）
  */
 function normalizeChar(char: string): string {
@@ -20,7 +25,7 @@ function normalizeChar(char: string): string {
  * @returns そろえた文
  */
 export function normalizeForSearch(value: string): string {
-  return [...value].map(normalizeChar).join("");
+  return (value.match(CLUSTER) ?? []).map(normalizeChar).join("");
 }
 
 /** 当たった所（もとの文の中の位置。UTF-16 の単位）。 */
@@ -44,7 +49,7 @@ export function findMatches(original: string, query: string): SearchMatch[] {
   let normalized = "";
   const origin: number[] = [];
   let offset = 0;
-  for (const char of original) {
+  for (const char of original.match(CLUSTER) ?? []) {
     const piece = normalizeChar(char);
     for (let i = 0; i < piece.length; i += 1) origin.push(offset);
     normalized += piece;

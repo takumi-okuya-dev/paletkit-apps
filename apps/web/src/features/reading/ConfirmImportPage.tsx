@@ -17,7 +17,7 @@ import { errorMessage } from "../../lib/api.ts";
 import { Page } from "../../lib/page.tsx";
 import { SessionGate } from "../account/index.ts";
 import { createBook, fetchMarkerKeys, importMarkerBatch } from "./api.ts";
-import { READING_MARKER_LIMITS } from "@workspace/contracts/reading";
+import { READING_BOOK_LIMITS, READING_MARKER_LIMITS } from "@workspace/contracts/reading";
 import { splitIntoBatches } from "./batches.ts";
 import type { ImportedMarker } from "./import/goodnotes.ts";
 import { clearImportDraft, getImportDraft } from "./import-session.ts";
@@ -39,7 +39,8 @@ function normalizeTitle(value: string): string {
 
 /**
  * 読み取った中身にいちばん近い本。
- * 書き出しに書名があれば（Kindle）、書名が同じ本を選び、なければ null（新しく登録する）。
+ * 書き出しに書名があれば（Kindle）、書名が同じ本、なければ書名どうしの片方がもう片方を含む本（副題・シリーズ名の違い）を選び、
+ * どちらもなければ null（新しく登録する）。
  * 書名がなければ（GoodNotes・貼り付け）、書名の言葉がファイルの名前に多く入っている本、なければ最初の読んでいる本。
  * @param books 本棚の本
  * @param fileName ファイルの名前
@@ -54,7 +55,14 @@ export function guessBook(
   if (books.length === 0) return null;
   if (bookTitle !== null) {
     const title = normalizeTitle(bookTitle);
-    return books.find((book) => normalizeTitle(book.title) === title)?.id ?? null;
+    const exact = books.find((book) => normalizeTitle(book.title) === title);
+    if (exact) return exact.id;
+    // 短すぎる書名（1字）は、たまたま含まれることがあるので比べない
+    const contained = books.find((book) => {
+      const other = normalizeTitle(book.title);
+      return other.length >= 2 && (title.includes(other) || other.includes(title));
+    });
+    return contained?.id ?? null;
   }
   const name = (fileName ?? "").normalize("NFKC").toLowerCase();
   let best: { id: string; score: number } | undefined;
@@ -68,6 +76,22 @@ export function guessBook(
     if (score > 0 && (!best || score > best.score)) best = { id: book.id, score };
   }
   return best?.id ?? books.find((book) => book.status === "reading")?.id ?? books[0]?.id ?? null;
+}
+
+/** コメントの付け先の候補にする、位置の離れの上限（ページのない Kindle のマーカー）。 */
+const NEARBY_LOCATION = 10;
+
+/**
+ * コメントの付け先の候補か（ページがあれば同じページ、なければ位置が近いもの）。
+ * @param candidate 候補のマーカー
+ * @param marker コメントのあるマーカー
+ * @returns 候補なら true
+ */
+function isNearby(candidate: ImportedMarker, marker: ImportedMarker): boolean {
+  if (marker.page !== undefined) return candidate.page === marker.page;
+  if (marker.location !== undefined && candidate.location !== undefined)
+    return Math.abs(candidate.location - marker.location) <= NEARBY_LOCATION;
+  return candidate === marker;
 }
 
 /**
@@ -122,7 +146,10 @@ function Confirm({ draft }: { draft: ImportDraft }) {
   const books = useBooks();
   const [markers, setMarkers] = useState<ImportedMarker[]>(draft.markers);
   const [bookId, setBookId] = useState<string | null>(draft.bookId);
-  const [newTitle, setNewTitle] = useState(draft.bookTitle ?? "");
+  // 書き出しの書名は、本の書名の上限で切って入れておく（長い副題つきの書名で、登録が断られないように）
+  const [newTitle, setNewTitle] = useState(
+    [...(draft.bookTitle ?? "")].slice(0, READING_BOOK_LIMITS.title).join(""),
+  );
   const [existingKeys, setExistingKeys] = useState<Set<string>>();
   const [newCount, setNewCount] = useState<number>();
   const [sending, setSending] = useState<{ done: number; total: number }>();
@@ -350,7 +377,7 @@ function Confirm({ draft }: { draft: ImportDraft }) {
               const samePage = markers
                 .map((candidate, candidateIndex) => ({ candidate, candidateIndex }))
                 .filter(
-                  ({ candidate }) => candidate.page === marker.page && candidate.text.trim() !== "",
+                  ({ candidate }) => isNearby(candidate, marker) && candidate.text.trim() !== "",
                 );
               return (
                 <li key={`${index}-${marker.comment}`}>

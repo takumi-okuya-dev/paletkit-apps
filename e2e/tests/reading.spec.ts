@@ -202,10 +202,7 @@ test("Kindle の書き出しを取りこみ、すべての本から探し、あ�
   ).toBeVisible();
   await page.getByText("マーカーのある章（2）").click();
   await page.getByRole("button", { name: "2章　サービス" }).click();
-  // 見本は、ページのない見出しが本の頭に並ぶので、同じ章が2か所に出る（押すと最初のまとまりへ移る）
-  await expect(
-    page.getByRole("heading", { level: 2, name: /^2章\s*サービス/u }).first(),
-  ).toBeFocused();
+  await expect(page.getByRole("heading", { level: 2, name: /^2章\s*サービス/u })).toBeFocused();
   await checkPage(page, "本の画面（Kindle）");
 
   // 本棚で探す：大文字で探しても当たり、押すとそのマーカーへ移る

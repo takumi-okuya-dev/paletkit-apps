@@ -180,5 +180,9 @@ describe("確かめてから入れる画面", () => {
     ];
     expect(guessBook(books, "x.html", "実践ＡＩの見本")).toBe("a");
     expect(guessBook(books, "ネットワーク入門の見本.html", "関係ない本")).toBeNull();
+    // 副題・シリーズ名の違いは、片方がもう片方を含めば同じ本
+    expect(guessBook(books, "x.html", "ネットワーク入門の見本 ―仕組みから学ぶ (見本の叢書)")).toBe(
+      "b",
+    );
   });
 });
