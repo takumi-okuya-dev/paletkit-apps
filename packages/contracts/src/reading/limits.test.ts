@@ -4,6 +4,7 @@ import {
   READING_BOOK_LIMITS,
   READING_IMPORT_LIMITS,
   READING_MARKER_LIMITS,
+  READING_SEARCH_LIMITS,
   countChars,
 } from "./index.ts";
 
@@ -15,7 +16,13 @@ describe("読書記録の上限", () => {
 
   it("上限は data-model の値", () => {
     expect(READING_BOOK_LIMITS).toEqual({ title: 300, author: 300, want: 500 });
-    expect(READING_MARKER_LIMITS).toEqual({ chapter: 200, text: 4_000, comment: 4_000 });
+    expect(READING_MARKER_LIMITS).toEqual({
+      chapter: 200,
+      text: 4_000,
+      comment: 4_000,
+      learned: 2_000,
+    });
+    expect(READING_SEARCH_LIMITS).toEqual({ query: 100 });
     expect(READING_IMPORT_LIMITS).toEqual({
       markersPerImport: 5_000,
       markersPerBatch: 500,

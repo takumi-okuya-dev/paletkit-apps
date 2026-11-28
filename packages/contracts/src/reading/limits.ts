@@ -1,4 +1,4 @@
-// 読書記録の欄の長さと数の上限（specs/reading/001-bookshelf-import/data-model.md・research.md）。
+// 読書記録の欄の長さと数の上限（specs/reading/001-bookshelf-import・002-kindle-search の data-model.md・research.md）。
 // DB の CHECK（apps/api/src/modules/reading/schema.ts）と同じ値。食い違いは schema.test.ts が見張る。
 // 取りこみの件数・束・ファイルの大きさは、窓口と画面だけが使う（DB には CHECK を書かない）。
 // 字はコードポイントで数える（絵文字も1字。DB の char_length と同じ）。
@@ -21,6 +21,14 @@ export const READING_MARKER_LIMITS = {
   text: 4_000,
   /** コメント（1字以上。空なら持たない） */
   comment: 4_000,
+  /** 分かったこと（1字以上。空なら持たない。reading-002） */
+  learned: 2_000,
+} as const;
+
+/** 探す言葉の上限（字。reading-002 の research R5）。 */
+export const READING_SEARCH_LIMITS = {
+  /** 探す言葉（1字以上） */
+  query: 100,
 } as const;
 
 /** 取りこみの上限（PRD 4.2・research R7）。 */
