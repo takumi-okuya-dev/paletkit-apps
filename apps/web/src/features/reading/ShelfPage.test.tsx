@@ -12,7 +12,7 @@ afterEach(() => {
 });
 
 describe("本棚の画面", () => {
-  it("読んでいる本が並び、読み終えた本は閉じた「読み終えた本」の中にある", async () => {
+  it("読んでいる本と気になる本が並び、読んだ本は閉じた「読んだ本」の中にある", async () => {
     stubReadingApi((request) =>
       request.path === "/api/v1/reading/books"
         ? Response.json({
@@ -21,8 +21,14 @@ describe("本棚の画面", () => {
               {
                 ...SUMMARY,
                 id: "0193a1b2-0000-7000-8000-000000000399",
-                title: "読み終えた見本",
+                title: "読んだ見本",
                 status: "finished",
+              },
+              {
+                ...SUMMARY,
+                id: "0193a1b2-0000-7000-8000-000000000398",
+                title: "気になる見本",
+                status: "interested",
               },
             ],
           })
@@ -32,8 +38,10 @@ describe("本棚の画面", () => {
     const item = await screen.findByRole("listitem", { name: "見本のネットワーク入門" });
     expect(within(item).getByText("GoodNotes・マーカー 2")).toBeVisible();
     expect(within(item).getByTestId("placeholder-cover")).toBeInTheDocument();
-    expect(screen.getByText("読み終えた本（1冊）")).toBeVisible();
-    expect(screen.getByText("読み終えた見本")).not.toBeVisible();
+    expect(screen.getByText("読んでいる本（2冊）")).toBeVisible();
+    expect(screen.getByRole("listitem", { name: "気になる見本" })).toBeVisible();
+    expect(screen.getByText("読んだ本（1冊）")).toBeVisible();
+    expect(screen.getByRole("link", { name: "読んだ見本" })).not.toBeVisible();
     expect(screen.getByRole("link", { name: "取りこむ" })).toHaveAttribute(
       "href",
       "/reading/import",

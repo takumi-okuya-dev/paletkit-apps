@@ -12,6 +12,8 @@ export {
   READING_CATALOG_SOURCES,
   READING_COVER_URL_PREFIX,
   READING_MARKER_SOURCES,
+  READING_PURCHASE_STATUSES,
+  READING_PURCHASE_STATUS_LABELS,
   READING_SOURCES,
   READING_SOURCE_LABELS,
 } from "./options.ts";
@@ -19,6 +21,7 @@ export type {
   ReadingBookStatus,
   ReadingCatalogSource,
   ReadingMarkerSource,
+  ReadingPurchaseStatus,
   ReadingSource,
 } from "./options.ts";
 export { READING_ERRORS } from "./errors.ts";

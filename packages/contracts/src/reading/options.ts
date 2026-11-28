@@ -1,17 +1,41 @@
 // 読書記録の選択肢（specs/reading/001-bookshelf-import/data-model.md）。DB の CHECK と同じ並び（食い違いは schema.test.ts が見張る）。
 
-/** 本の状態（PRD FR-R3）。 */
-export const READING_BOOK_STATUSES = ["reading", "finished", "dropped"] as const;
+/**
+ * 本の状態（PRD FR-R3。reading-003 で5つにした）。本棚の「すべて」と選択肢はこの並び。
+ * reading・finished・dropped は前からある値で、画面の言葉だけを変えた（specs/reading/003-shelf-purchase/research.md R2）。
+ */
+export const READING_BOOK_STATUSES = [
+  "reading",
+  "to_read",
+  "interested",
+  "finished",
+  "dropped",
+] as const;
 
 /** 本の状態。 */
 export type ReadingBookStatus = (typeof READING_BOOK_STATUSES)[number];
 
 /** 本の状態の画面の言葉。 */
 export const READING_BOOK_STATUS_LABELS = {
-  reading: "読んでいる",
-  finished: "読み終えた",
+  reading: "読んでいる途中",
+  to_read: "これから読む",
+  interested: "気になる",
+  finished: "読んだ",
   dropped: "やめた",
 } as const satisfies Record<ReadingBookStatus, string>;
+
+/** 本を買ったかどうか（PRD FR-R50。状態とは別の軸）。 */
+export const READING_PURCHASE_STATUSES = ["none", "planned", "bought"] as const;
+
+/** 本を買ったかどうか。 */
+export type ReadingPurchaseStatus = (typeof READING_PURCHASE_STATUSES)[number];
+
+/** 買ったかどうかの画面の言葉。 */
+export const READING_PURCHASE_STATUS_LABELS = {
+  none: "なし",
+  planned: "買う予定",
+  bought: "買った",
+} as const satisfies Record<ReadingPurchaseStatus, string>;
 
 /** 本の読む場所（いくつでも。PRD FR-R3）。 */
 export const READING_SOURCES = ["kindle", "goodnotes", "other"] as const;
