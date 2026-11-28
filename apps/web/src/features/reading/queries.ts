@@ -1,6 +1,6 @@
 // 読書記録の問い合わせ（TanStack Query）の鍵と読みこみ。鍵はどれも "reading" で始める。
 import { useQuery } from "@tanstack/react-query";
-import { fetchBook, fetchBooks } from "./api.ts";
+import { fetchBook, fetchBooks, fetchQuestions } from "./api.ts";
 
 /** 読書記録の問い合わせの鍵。 */
 export const READING_QUERY_KEYS = {
@@ -14,6 +14,8 @@ export const READING_QUERY_KEYS = {
    * @returns 鍵
    */
   book: (bookId: string) => ["reading", "book", bookId] as const,
+  /** あとで調べる */
+  questions: ["reading", "questions"] as const,
 };
 
 /**
@@ -33,6 +35,18 @@ export function useBook(bookId: string) {
   return useQuery({
     queryKey: READING_QUERY_KEYS.book(bookId),
     queryFn: () => fetchBook(bookId),
+    refetchOnWindowFocus: false,
+  });
+}
+
+/**
+ * あとで調べるの一覧を読む（分かったことを書いている間に上書きしないよう、窓に戻っても読み直さない）。
+ * @returns 問い合わせ
+ */
+export function useQuestions() {
+  return useQuery({
+    queryKey: READING_QUERY_KEYS.questions,
+    queryFn: fetchQuestions,
     refetchOnWindowFocus: false,
   });
 }

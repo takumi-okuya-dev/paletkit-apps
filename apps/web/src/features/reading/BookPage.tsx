@@ -1,6 +1,8 @@
 // 本の画面（/reading/books/$bookId。US5・US6・FR-021〜FR-023・FR-006・FR-008・FR-009。見本の4）。
 // 上に分かりたいこと。マーカーとコメントを章ごとに、本の中の順（ページか位置）に並べる。コメントを直す・? の印を付け外す・マーカーを消す。
 // 下の「本の設定」で、状態・読む場所を変える・ほかの本にまとめる・本を消す。説明の材料・書き出しは reading-003 以降。
+// 上に「マーカーのある章」と章ごとの数（押すとその章へ。reading-002 の US4）。マーカーに分かったことを出す（US3）。
+// 道のハッシュ #marker-<id>（探した結果から来たとき）があれば、そのマーカーへ移る（US2）。
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, getRouteApi, useNavigate } from "@tanstack/react-router";
 import {
@@ -21,7 +23,7 @@ import { Field, useFieldControl } from "@workspace/ui/components/field";
 import { inputClassName } from "@workspace/ui/components/input";
 import { ResponseMessage } from "@workspace/ui/components/response-message";
 import { Textarea } from "@workspace/ui/components/textarea";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type * as React from "react";
 import { errorMessage } from "../../lib/api.ts";
 import { Page } from "../../lib/page.tsx";
@@ -52,6 +54,25 @@ export function groupByChapter(markers: readonly Marker[]): ChapterGroup[] {
     else groups.push({ name: marker.chapter, markers: [marker] });
   }
   return groups;
+}
+
+/** 章ごとのマーカーの数。 */
+type ChapterCount = {
+  /** 章の名前（なしは null） */
+  name: string | null;
+  /** マーカーの数 */
+  count: number;
+};
+
+/**
+ * 章ごとのマーカーの数（章が最初に出てきた順。同じ章が離れて出てきても、1つに数える）。
+ * @param markers マーカー（本の中の順）
+ * @returns 章ごとの数
+ */
+export function chapterCounts(markers: readonly Marker[]): ChapterCount[] {
+  const counts = new Map<string | null, number>();
+  for (const marker of markers) counts.set(marker.chapter, (counts.get(marker.chapter) ?? 0) + 1);
+  return [...counts.entries()].map(([name, count]) => ({ name, count }));
 }
 
 /**
@@ -137,7 +158,11 @@ function MarkerItem({ marker }: { marker: Marker }) {
         ? `位置 ${marker.location}`
         : null;
   return (
-    <li className="flex flex-col gap-x3s border-t border-border py-xs first:border-t-0">
+    <li
+      id={`marker-${marker.id}`}
+      tabIndex={-1}
+      className="flex scroll-mt-xl flex-col gap-x3s border-t border-border py-xs first:border-t-0"
+    >
       {marker.text !== "" ? (
         <blockquote className="rounded-sm bg-surface-sunken px-xs py-xxs text-m break-words">
           {marker.text}
@@ -173,6 +198,12 @@ function MarkerItem({ marker }: { marker: Marker }) {
             </p>
           ) : marker.question ? (
             <Badge>あとで調べる</Badge>
+          ) : null}
+          {marker.learned ? (
+            <p className="rounded-sm border-l-2 border-primary pl-xxs text-m break-words">
+              <span className="text-text-sub">分かったこと：</span>
+              {marker.learned}
+            </p>
           ) : null}
           <div className="flex flex-wrap gap-xxs">
             <Button
@@ -482,12 +513,51 @@ function Want({ book }: { book: Book }) {
  */
 function BookBody({ book }: { book: Book }) {
   const groups = groupByChapter(book.markers);
+  const chapters = chapterCounts(book.markers);
+  const headings = useRef(new Map<number, HTMLHeadingElement>());
+
+  // 道のハッシュ #marker-<id> のマーカーへ移る（本を読みこんだあとに1回だけ。見つからなければ何もしない）
+  useEffect(() => {
+    const hash = window.location.hash.slice(1);
+    if (!hash.startsWith("marker-")) return;
+    const target = document.getElementById(hash);
+    if (!target) return;
+    target.scrollIntoView({ block: "start" });
+    target.focus({ preventScroll: true });
+  }, []);
+
+  /**
+   * 章の最初のまとまりへ移る。
+   * @param name 章の名前（なしは null）
+   */
+  const jumpTo = (name: string | null) => {
+    const index = groups.findIndex((group) => group.name === name);
+    const heading = headings.current.get(index);
+    if (!heading) return;
+    heading.scrollIntoView({ block: "start" });
+    heading.focus({ preventScroll: true });
+  };
+
   return (
     <Page title={book.title} lead={book.author ?? undefined}>
       <div className="flex items-start gap-xs">
         <Cover title={book.title} coverUrl={book.coverUrl} />
         <Want book={book} />
       </div>
+      {chapters.length > 1 ? (
+        <Disclosure summary={`マーカーのある章（${chapters.length}）`}>
+          <ul className="flex flex-col gap-x3s">
+            {chapters.map((chapter) => (
+              <li key={chapter.name ?? "__none__"} className="flex justify-between gap-xxs text-m">
+                <Button variant="text" size="small" onClick={() => jumpTo(chapter.name)}>
+                  {chapter.name ?? "章なし"}
+                </Button>
+                <span className="text-text-sub tabular-nums">{chapter.count}</span>
+              </li>
+            ))}
+          </ul>
+        </Disclosure>
+      ) : null}
       {book.markers.length === 0 ? (
         <div className="flex flex-col gap-xxs">
           <p className="text-m text-text-sub">まだマーカーがありません。</p>
@@ -504,7 +574,14 @@ function BookBody({ book }: { book: Book }) {
             aria-label={group.name ?? "章なし"}
             className="flex flex-col"
           >
-            <h2 className="flex justify-between gap-xxs border-b border-border pb-x3s text-m font-bold">
+            <h2
+              ref={(element) => {
+                if (element) headings.current.set(index, element);
+                else headings.current.delete(index);
+              }}
+              tabIndex={-1}
+              className="flex scroll-mt-xl justify-between gap-xxs border-b border-border pb-x3s text-m font-bold outline-none"
+            >
               <span className="break-words">{group.name ?? "章なし"}</span>
               <span className="font-normal text-text-sub tabular-nums">{group.markers.length}</span>
             </h2>

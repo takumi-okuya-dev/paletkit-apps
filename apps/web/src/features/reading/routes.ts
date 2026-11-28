@@ -39,3 +39,10 @@ export const readingConfirmRoute = createRoute({
   path: READING_ROUTE_PATTERNS.confirm,
   component: lazyRouteComponent(() => import("./ConfirmImportPage.tsx"), "ConfirmImportPage"),
 });
+
+/** あとで調べる。 */
+export const readingQuestionsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: READING_ROUTE_PATTERNS.questions,
+  component: lazyRouteComponent(() => import("./QuestionsPage.tsx"), "QuestionsPage"),
+});

@@ -147,7 +147,7 @@ export async function insertBook(
  * @param row マーカーの行
  * @returns マーカー
  */
-function toMarker(row: OwnedMarker): Marker {
+export function toMarker(row: OwnedMarker): Marker {
   return {
     id: row.id,
     source: row.source as ReadingMarkerSource,
@@ -158,6 +158,8 @@ function toMarker(row: OwnedMarker): Marker {
     text: row.text,
     comment: row.comment,
     question: row.question,
+    learned: row.learned,
+    researchedAt: row.researchedAt ? row.researchedAt.toISOString() : null,
   };
 }
 
@@ -301,6 +303,7 @@ export async function importMarkers(
 
 /**
  * マーカーを直す（コメントを変えたら comment_edited、印を変えたら question_edited を立てる。R4）。
+ * 分かったことを入れたら調べた時刻を今にし、消したら両方を消す（reading-002 の research R6）。
  * @param db DB
  * @param marker 持ち主を確かめたマーカー
  * @param input 直す欄
@@ -324,6 +327,10 @@ export async function updateMarker(
   }
   if (input.chapter !== undefined && input.chapter !== marker.chapter)
     values.chapter = input.chapter;
+  if (input.learned !== undefined && input.learned !== marker.learned) {
+    values.learned = input.learned;
+    values.researchedAt = input.learned === null ? null : new Date();
+  }
   if (Object.keys(values).length === 0) return toMarker(marker);
   const [row] = await db
     .update(readingMarker)
@@ -349,7 +356,7 @@ export async function deleteMarker(db: Executor, marker: OwnedMarker): Promise<v
 /**
  * 本をまとめる（data-model「本をまとめる」）。元のマーカーを（消したものも含めて）まとめ先に写す。
  * 同じ鍵のマーカーは1つにし、コメントはまとめ先にあればそれを、なければ元のものを使う。? の印と「直した」の印はどちらかにあれば立てる。
- * 章はまとめ先が空なら元のもの。消した印は、両方で消していたときだけ残す（片方で生きていれば生かす）。
+ * 章と分かったこと（と調べた時刻）は、まとめ先が空なら元のもの。消した印は、両方で消していたときだけ残す（片方で生きていれば生かす）。
  * 元の本を消し（CASCADE で元のマーカーも消える）、まとめ先の読む場所に元の読む場所を足す。
  * @param db DB（トランザクション）
  * @param from まとめる元（行を押さえたもの）
@@ -368,10 +375,12 @@ export async function mergeBooks(
   const moved = await db.execute<{ deleted_at: Date | null; inserted: boolean }>(sql`
     insert into ${readingMarker} (
       book_id, owner_account_id, source, chapter, page, location, position, text, comment,
-      comment_edited, question, question_edited, dedupe_key, deleted_at, created_at
+      comment_edited, question, question_edited, learned, researched_at, dedupe_key, deleted_at,
+      created_at
     )
     select ${into.id}, owner_account_id, source, chapter, page, location, position, text, comment,
-      comment_edited, question, question_edited, dedupe_key, deleted_at, created_at
+      comment_edited, question, question_edited, learned, researched_at, dedupe_key, deleted_at,
+      created_at
     from ${readingMarker}
     where book_id = ${from.id}
     on conflict (book_id, dedupe_key) do update set
@@ -380,6 +389,13 @@ export async function mergeBooks(
       question = ${readingMarker}.question or excluded.question,
       question_edited = ${readingMarker}.question_edited or excluded.question_edited,
       chapter = coalesce(${readingMarker}.chapter, excluded.chapter),
+      learned = case
+        when ${readingMarker}.learned is null then excluded.learned else ${readingMarker}.learned
+      end,
+      researched_at = case
+        when ${readingMarker}.learned is null then excluded.researched_at
+        else ${readingMarker}.researched_at
+      end,
       deleted_at = case
         when ${readingMarker}.deleted_at is not null and excluded.deleted_at is not null
         then ${readingMarker}.deleted_at

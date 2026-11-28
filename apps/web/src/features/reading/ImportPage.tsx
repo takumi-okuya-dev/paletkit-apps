@@ -1,5 +1,6 @@
-// 取りこむ画面（/reading/import。US2・US4・FR-010〜FR-018。見本の2）。GoodNotes から書き出した PDF を選ぶか、1行に1つの文を貼る。
-// PDF は端末の中で読む（pdf.js は、ここで「ファイルを選ぶ」を押したときだけ読みこむ。AD-34）。PDF も、マーカーのない本の文も送らない。
+// 取りこむ画面（/reading/import。US2・US4・FR-010〜FR-018。見本の2）。GoodNotes から書き出した PDF か、Kindle のアプリから書き出した
+// HTML を選ぶか、1行に1つの文を貼る（Kindle は reading-002 の US1）。ファイルの種類は、名前と種類の印で分ける。
+// ファイルは端末の中で読む（pdf.js と Kindle の読み方は、ここで「ファイルを選ぶ」を押したときだけ読みこむ。AD-34）。ファイルも、マーカーのない本の文も送らない。
 // 読み取った中身は、上限に合わせ・ファイルの中の重なりを1つにしてから（prepare-markers.ts）、画面の中の置き場（import-session.ts）に置き、確かめの画面へ移る。
 // 読み取りの途中で画面を離れたら、読み取りをやめ、確かめの画面へは移らない。
 import { useNavigate } from "@tanstack/react-router";
@@ -14,6 +15,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import type * as React from "react";
 import { Page } from "../../lib/page.tsx";
 import { SessionGate } from "../account/index.ts";
+import type { ImportedMarker } from "./import/goodnotes.ts";
 import { setImportDraft } from "./import-session.ts";
 import { fitMarkersToLimits, mergeDuplicateMarkers } from "./prepare-markers.ts";
 
@@ -23,15 +25,46 @@ const READ_ERROR_MESSAGES = {
     "ファイルが大きすぎます（300MB まで）。章ごとに分けて書き出すか、貼り付けで入れてください。",
   "not-pdf":
     "PDF のファイルではありません。GoodNotes の共有から「PDF」で書き出したファイルを選んでください。",
+  "not-kindle":
+    "Kindle の書き出しのファイルではありません。Kindle のアプリのノートブックから書き出した HTML を選んでください。",
+  "not-supported":
+    "このファイルは読めません。GoodNotes の PDF か、Kindle のアプリから書き出した HTML を選んでください。",
   broken: "PDF を読めませんでした。書き出し直すか、貼り付けで入れてください。",
   aborted: "読み取りをやめました。",
   empty:
     "マーカーもテキストボックスも見つかりませんでした。GoodNotes で書き出すときに、書きこみを含める設定かを確かめるか、貼り付けで入れてください。",
+  "kindle-empty":
+    "ハイライトもメモも見つかりませんでした。Kindle のアプリで、ハイライトのある本のノートブックから書き出したかを確かめてください。",
   "too-many": `マーカーが多すぎます（一度に${READING_IMPORT_LIMITS.markersPerImport.toLocaleString("ja-JP")}件まで）。章ごとに分けて書き出してください。`,
 } as const;
 
 /** 読み取れなかった理由。 */
 type ReadErrorReason = keyof typeof READ_ERROR_MESSAGES;
+
+/** 選んだファイルの種類（goodnotes：PDF・kindle：Kindle の書き出しの HTML・null：読めない）。 */
+type FileKind = "goodnotes" | "kindle" | null;
+
+/**
+ * 選んだファイルの種類を、名前と種類の印で見分ける（iPhone のファイルの種類の印は空のことがあるので、名前も見る）。
+ * @param file 選んだファイル
+ * @returns 種類
+ */
+export function fileKindOf(file: File): FileKind {
+  const name = file.name.toLowerCase();
+  if (file.type === "application/pdf" || name.endsWith(".pdf")) return "goodnotes";
+  if (file.type === "text/html" || name.endsWith(".html") || name.endsWith(".htm")) return "kindle";
+  return null;
+}
+
+/** ファイルから読み取った中身（確かめの画面へ渡す前）。 */
+type FileRead = {
+  /** マーカー */
+  markers: ImportedMarker[];
+  /** 書名（Kindle の書き出しだけ） */
+  bookTitle: string | null;
+  /** 「…」で終わるマーカーの数（Kindle の書き出しだけ） */
+  truncatedCount: number;
+};
 
 /**
  * 投げられたものから、読み取れなかった理由を取り出す。
@@ -81,30 +114,55 @@ function Import() {
       setReadError("too-large");
       return;
     }
+    const kind = fileKindOf(file);
+    if (kind === null) {
+      setReadError("not-supported");
+      return;
+    }
     setReading(true);
     setProgress(undefined);
     abort.current = new AbortController();
     try {
-      const { readGoodNotesPdf } = await import("./import/pdf.ts");
-      const result = await readGoodNotesPdf(file, {
-        onProgress: (done, total) => setProgress({ done, total }),
-        signal: abort.current.signal,
-      });
+      let read: FileRead;
+      if (kind === "kindle") {
+        const [{ readKindleHtml }, html] = await Promise.all([
+          import("./import/kindle.ts"),
+          file.text(),
+        ]);
+        const result = readKindleHtml(html);
+        read = {
+          markers: result.markers,
+          bookTitle: result.title,
+          truncatedCount: result.truncatedCount,
+        };
+      } else {
+        const { readGoodNotesPdf } = await import("./import/pdf.ts");
+        const result = await readGoodNotesPdf(file, {
+          onProgress: (done, total) => setProgress({ done, total }),
+          signal: abort.current.signal,
+        });
+        read = { markers: result.markers, bookTitle: null, truncatedCount: 0 };
+      }
       if (!mounted.current) return;
-      const fitted = fitMarkersToLimits(result.markers);
+      const fitted = fitMarkersToLimits(read.markers);
       const markers = await mergeDuplicateMarkers(fitted.markers);
-      if (markers.length === 0) throw Object.assign(new Error("empty"), { reason: "empty" });
+      if (markers.length === 0) {
+        const reason = kind === "kindle" ? "kindle-empty" : "empty";
+        throw Object.assign(new Error(reason), { reason });
+      }
       if (markers.length > READING_IMPORT_LIMITS.markersPerImport) {
         throw Object.assign(new Error("too-many"), { reason: "too-many" });
       }
       if (!mounted.current) return;
       setImportDraft({
-        source: "goodnotes",
+        source: kind,
         fileName: file.name,
+        bookTitle: read.bookTitle,
         markers,
         bookId: null,
         skippedLines: [],
         skippedCount: fitted.skipped,
+        truncatedCount: read.truncatedCount,
       });
       await navigate({ to: "/reading/import/confirm" });
     } catch (error) {
@@ -132,10 +190,12 @@ function Import() {
     setImportDraft({
       source: "paste",
       fileName: null,
+      bookTitle: null,
       markers: await mergeDuplicateMarkers(result.markers),
       bookId: null,
       skippedLines: result.tooLongLines,
       skippedCount: 0,
+      truncatedCount: 0,
     });
     await navigate({ to: "/reading/import/confirm" });
   };
@@ -144,15 +204,25 @@ function Import() {
     <Page title="取りこむ" lead="書き出したファイルを選ぶか、コピーした文を貼ります。">
       <section aria-labelledby="reading-import-file" className="flex flex-col gap-xs">
         <h2 id="reading-import-file" className="text-l font-bold">
-          GoodNotes の PDF
+          書き出したファイル
         </h2>
         <p className="text-m">
-          ファイルはこの端末の中で読みます。送るのは、マーカーとコメントだけです。
+          GoodNotes の PDF か、Kindle
+          のアプリから書き出したファイルを選びます。ファイルはこの端末の中で読みます。送るのは、マーカーとコメントだけです。
         </p>
         <Disclosure summary="GoodNotes からの書き出し方">
           <ol className="list-decimal pl-s text-m">
             <li>本の「共有」を押す</li>
             <li>「PDF」で書き出し、ファイルに保存する</li>
+            <li>保存したファイルを、下の「ファイルを選ぶ」で選ぶ</li>
+          </ol>
+        </Disclosure>
+        <Disclosure summary="Kindle からの書き出し方">
+          <ol className="list-decimal pl-s text-m">
+            <li>Kindle のアプリで本を開き、「ノートブック」を開く</li>
+            <li>共有のボタンから「ノートブックのエクスポート」を選ぶ</li>
+            <li>引用の形は「なし」を選び、メールで自分に送る</li>
+            <li>届いたメールの添付ファイルを、ファイルに保存する</li>
             <li>保存したファイルを、下の「ファイルを選ぶ」で選ぶ</li>
           </ol>
         </Disclosure>
@@ -175,7 +245,7 @@ function Import() {
               <input
                 id={inputId}
                 type="file"
-                accept="application/pdf,.pdf"
+                accept="application/pdf,.pdf,text/html,.html,.htm"
                 className="sr-only"
                 onChange={(event) => void onFile(event)}
               />

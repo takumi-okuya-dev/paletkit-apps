@@ -1,14 +1,26 @@
 // 本棚の画面（/reading。US1・US6・FR-007。見本の1）。読んでいる本を上に、最後に取りこんだ順。読み終えた本・やめた本は閉じておく。
-// 主の操作は「取りこむ」（まとまりの終わりの ButtonRow。DESIGN.md のボタンの並べ方）。探す欄は reading-002 で足す。
-import { READING_SOURCE_LABELS } from "@workspace/contracts/reading";
-import type { BookSummary } from "@workspace/contracts/reading";
+// 主の操作は「取りこむ」（まとまりの終わりの ButtonRow。DESIGN.md のボタンの並べ方）。
+// 上に探す欄（reading-002 の US2）。探す言葉は画面の状態だけに持つ（道・search params・sessionStorage に入れない。PRD 5章）。
+import {
+  READING_SEARCH_LIMITS,
+  READING_SOURCE_LABELS,
+  countChars,
+} from "@workspace/contracts/reading";
+import type { BookSummary, SearchResult } from "@workspace/contracts/reading";
 import { Link } from "@tanstack/react-router";
-import { buttonVariants } from "@workspace/ui/components/button";
+import { Button, buttonVariants } from "@workspace/ui/components/button";
 import { ButtonRow } from "@workspace/ui/components/button-row";
 import { Disclosure } from "@workspace/ui/components/disclosure";
+import { Field } from "@workspace/ui/components/field";
+import { Input } from "@workspace/ui/components/input";
+import { useRef, useState } from "react";
+import type * as React from "react";
+import { errorMessage } from "../../lib/api.ts";
 import { Page } from "../../lib/page.tsx";
 import { SessionGate } from "../account/index.ts";
 import { Cover } from "./Cover.tsx";
+import { searchReading } from "./api.ts";
+import { SearchResults } from "./SearchResults.tsx";
 import { useBooks } from "./queries.ts";
 import { LoadError, Loading } from "./states.tsx";
 
@@ -61,22 +73,107 @@ function BookItems({ books }: { books: readonly BookSummary[] }) {
 }
 
 /**
+ * 探す欄と結果（結果があるあいだは、本棚の代わりに結果を出す）。
+ * @param props 結果が変わったとき（onResult）
+ * @param props.onResult 結果が変わったとき（やめたら undefined）
+ * @returns 要素
+ */
+function SearchForm({ onResult }: { onResult: (result: SearchResult | undefined) => void }) {
+  const [words, setWords] = useState("");
+  const [searching, setSearching] = useState(false);
+  const [error, setError] = useState<string>();
+  // いちばん新しい検索の番号（遅れて届いた前の答えで、新しい答えを上書きしない）
+  const latest = useRef(0);
+
+  /**
+   * 探す。
+   * @param event 送る出来事
+   */
+  const submit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (searching) return;
+    const trimmed = words.trim();
+    latest.current += 1;
+    const ticket = latest.current;
+    setError(undefined);
+    if (trimmed === "") {
+      onResult(undefined);
+      return;
+    }
+    if (countChars(trimmed) > READING_SEARCH_LIMITS.query) {
+      setError(`探す言葉は${READING_SEARCH_LIMITS.query}字までにしてください。`);
+      return;
+    }
+    setSearching(true);
+    try {
+      const found = await searchReading(trimmed);
+      if (ticket === latest.current) onResult(found);
+    } catch (caught) {
+      if (ticket === latest.current) setError(`探せませんでした。${errorMessage(caught)}`);
+    } finally {
+      if (ticket === latest.current) setSearching(false);
+    }
+  };
+
+  /** やめて本棚に戻る（探している途中の答えも出さない）。 */
+  const cancel = () => {
+    latest.current += 1;
+    setWords("");
+    setSearching(false);
+    setError(undefined);
+    onResult(undefined);
+  };
+
+  return (
+    <form
+      role="search"
+      aria-label="マーカーとコメントを探す"
+      noValidate
+      onSubmit={(event) => void submit(event)}
+      className="flex max-w-form flex-col gap-xs"
+    >
+      <Field
+        label="探す言葉"
+        description="すべての本のマーカー・コメント・分かったこと・書名から探します。"
+        error={error}
+      >
+        <Input
+          type="search"
+          autoComplete="off"
+          value={words}
+          onChange={(event) => setWords(event.target.value)}
+        />
+      </Field>
+      <ButtonRow>
+        {words !== "" || searching ? <Button onClick={cancel}>やめる</Button> : null}
+        <Button type="submit" variant="primary" aria-disabled={searching || undefined}>
+          {searching ? "探しています…" : "探す"}
+        </Button>
+      </ButtonRow>
+    </form>
+  );
+}
+
+/**
  * 本棚の中身（ログインしているとき）。
  * @returns 画面の要素
  */
 function Shelf() {
   const query = useBooks();
+  const [result, setResult] = useState<SearchResult>();
   const books = query.data?.items ?? [];
   const reading = books.filter((book) => book.status === "reading");
   const finished = books.filter((book) => book.status === "finished");
   const dropped = books.filter((book) => book.status === "dropped");
   return (
     <Page title="本棚">
+      {books.length > 0 ? <SearchForm onResult={setResult} /> : null}
+      {result ? <SearchResults result={result} /> : null}
       {query.isPending ? <Loading /> : null}
       {query.isError ? (
         <LoadError error={query.error} onRetry={() => void query.refetch()} />
       ) : null}
-      {query.isSuccess ? (
+      {query.isSuccess && !result ? (
         <section aria-labelledby="reading-now" className="flex flex-col gap-xxs">
           <h2 id="reading-now" className="text-m font-bold">
             読んでいる本（{reading.length}冊）
