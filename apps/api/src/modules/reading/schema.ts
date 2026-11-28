@@ -45,13 +45,17 @@ export const readingBook = pgTable(
     catalogSource: text("catalog_source").notNull(),
     /** 分かりたいこと（PRD FR-R2） */
     want: text("want"),
-    /** 状態（reading・finished・dropped。約束の READING_BOOK_STATUSES） */
+    /** 状態（reading・to_read・interested・finished・dropped。約束の READING_BOOK_STATUSES。reading-003 で5つにした） */
     status: text("status").notNull().default("reading"),
     /** 読む場所（kindle・goodnotes・other の重ならない組。約束の READING_SOURCES） */
     sources: text("sources")
       .array()
       .notNull()
       .default(sql`'{}'::text[]`),
+    /** 買ったかどうか（none・planned・bought。約束の READING_PURCHASE_STATUSES。状態とは別の軸。reading-003） */
+    purchaseStatus: text("purchase_status").notNull().default("none"),
+    /** 買う所のリンク（利用者が貼った https:// の URL。PaletKit は書きかえない。ログに出さない。reading-003） */
+    purchaseUrl: text("purchase_url"),
     /** 最後に取りこんだ時刻（取りこみの束を受けるたびに新しくする。本棚の並び。FR-007） */
     lastImportedAt: timestamptz("last_imported_at"),
     ...timestamps(),
@@ -76,7 +80,18 @@ export const readingBook = pgTable(
       sql`${table.catalogSource} in ('ndl', 'openbd', 'manual')`,
     ),
     check("reading_book_want_check", sql`char_length(${table.want}) between 1 and 500`),
-    check("reading_book_status_check", sql`${table.status} in ('reading', 'finished', 'dropped')`),
+    check(
+      "reading_book_status_check",
+      sql`${table.status} in ('reading', 'to_read', 'interested', 'finished', 'dropped')`,
+    ),
+    check(
+      "reading_book_purchase_status_check",
+      sql`${table.purchaseStatus} in ('none', 'planned', 'bought')`,
+    ),
+    check(
+      "reading_book_purchase_url_check",
+      sql`left(${table.purchaseUrl}, 8) = 'https://' and char_length(${table.purchaseUrl}) <= 2000`,
+    ),
     check(
       "reading_book_sources_check",
       sql`${table.sources} <@ array['kindle', 'goodnotes', 'other']::text[] and cardinality(${table.sources}) <= 3`,
@@ -121,6 +136,10 @@ export const readingMarker = pgTable(
     questionEdited: boolean("question_edited").notNull().default(false),
     /** 重なりを見分ける鍵（そろえた文とページか位置の SHA-256。API が作る。research R3） */
     dedupeKey: char("dedupe_key", { length: 64 }).notNull(),
+    /** 分かったこと（あとで調べた結果。取りこみ直しで変えない。reading-002 の research R6） */
+    learned: text("learned"),
+    /** 調べた時刻（learned を入れたら今、消したら null。learned と組で持つ） */
+    researchedAt: timestamptz("researched_at"),
     /** 消した時刻（消したマーカーは一覧に出さず、取りこみ直しでも戻さない） */
     deletedAt: timestamptz("deleted_at"),
     ...timestamps(),
@@ -134,6 +153,11 @@ export const readingMarker = pgTable(
     unique("reading_marker_book_dedupe_key_unique").on(table.bookId, table.dedupeKey),
     index("reading_marker_book_position_idx").on(table.bookId, table.deletedAt, table.position),
     index("reading_marker_owner_idx").on(table.ownerAccountId),
+    index("reading_marker_owner_question_idx").on(
+      table.ownerAccountId,
+      table.question,
+      table.researchedAt,
+    ),
     check("reading_marker_source_check", sql`${table.source} in ('goodnotes', 'kindle', 'paste')`),
     check("reading_marker_chapter_check", sql`char_length(${table.chapter}) between 1 and 200`),
     check("reading_marker_page_check", sql`${table.page} >= 1`),
@@ -145,5 +169,10 @@ export const readingMarker = pgTable(
       sql`${table.text} <> '' or ${table.comment} is not null`,
     ),
     check("reading_marker_dedupe_key_check", sql`${table.dedupeKey} ~ '^[0-9a-f]{64}$'`),
+    check("reading_marker_learned_check", sql`char_length(${table.learned}) between 1 and 2000`),
+    check(
+      "reading_marker_researched_check",
+      sql`(${table.learned} is null) = (${table.researchedAt} is null)`,
+    ),
   ],
 );

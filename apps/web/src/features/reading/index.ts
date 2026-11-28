@@ -7,12 +7,13 @@ import {
   readingBookRoute,
   readingConfirmRoute,
   readingImportRoute,
+  readingQuestionsRoute,
   readingShelfRoute,
 } from "./routes.ts";
 
 /**
  * 読書記録の領域が出すもの。決まったナビ（nav）は出さない（はじめの画面〈/〉の行き先にしない）。
- * 読書記録の画面の中でだけ、外枠のナビに「本棚」を出す（useNavItems）。
+ * 読書記録の画面の中でだけ、外枠のナビに「本棚」と「あとで調べる」を出す（useNavItems）。
  */
 export const feature = {
   id: "reading",
@@ -22,6 +23,7 @@ export const feature = {
     readingBookRoute,
     readingImportRoute,
     readingConfirmRoute,
+    readingQuestionsRoute,
   ],
   useNavItems: useReadingNavItems,
 } satisfies WebFeature;

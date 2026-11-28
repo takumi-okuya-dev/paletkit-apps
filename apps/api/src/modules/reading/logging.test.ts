@@ -1,5 +1,5 @@
 // 読書記録の値がログに出ないことの結合のテスト（FR-025・PRD 5章）：決まった言葉を、書名・分かりたいこと・マーカーの文・コメント・
-// 章・検索の言葉に入れて、すべての窓口（誤りの答えも）を流し、ログの出力（pino の写し）にその言葉がないことを見る。
+// 章・検索の言葉・探す言葉・分かったこと（reading-002）・買う所のリンク（reading-003）に入れて、すべての窓口（誤りの答えも）を流し、ログの出力（pino の写し）にその言葉がないことを見る。
 // あわせて、読みかえられない DB のエラーを、SQL に渡した値を含まないエラーにすることを見る。
 import "@hono/zod-openapi";
 import type { Book } from "@workspace/contracts/reading";
@@ -19,6 +19,9 @@ const database = useTestDatabase();
 
 /** ログに出てはいけない、決まった言葉（架空のもの）。 */
 const CANARY = "カナリアの言葉Rd5";
+
+/** ログに出てはいけない買う所のリンク（reading-003。ログは URL を符号にすることがあるので、英字だけで作る）。 */
+const URL_CANARY = "https://shop.example.com/canary-reading-purchase-0000";
 
 describe("読書記録の値はログに出ない", () => {
   let app: TestApp;
@@ -46,7 +49,7 @@ describe("読書記録の値はログに出ない", () => {
     ownerId = login.account.id;
   });
 
-  it("すべての窓口を流しても、書名・分かりたいこと・マーカー・コメント・章・検索の言葉がログに出ない", async () => {
+  it("すべての窓口を流しても、書名・分かりたいこと・マーカー・コメント・章・検索の言葉・探す言葉・分かったことがログに出ない", async () => {
     const created = await call(app, cookie, READING_BOOKS, "POST", {
       title: `${CANARY}の本`,
       author: CANARY,
@@ -62,7 +65,7 @@ describe("読書記録の値はログに出ない", () => {
       chapter: CANARY,
       page: 1,
       position: 1,
-      question: false,
+      question: true,
     };
     const imported = await call(app, cookie, `${path}/markers/import`, "POST", {
       source: "goodnotes",
@@ -74,6 +77,11 @@ describe("読書記録の値はログに出ない", () => {
       imported,
       await call(app, cookie, READING_BOOKS),
       await call(app, cookie, path, "PATCH", { title: CANARY, want: CANARY }),
+      // 買う所のリンク（reading-003。正しいもの・https でないもの）
+      await call(app, cookie, path, "PATCH", { purchaseUrl: URL_CANARY }),
+      await call(app, cookie, path, "PATCH", {
+        purchaseUrl: URL_CANARY.replace("https:", "http:"),
+      }),
       // 入力の誤り（400）
       await call(app, cookie, path, "PATCH", { title: CANARY.repeat(100) }),
       await call(app, cookie, `${path}/markers/import`, "POST", {
@@ -82,16 +90,22 @@ describe("読書記録の値はログに出ない", () => {
       }),
       await call(app, cookie, `${path}/marker-keys`),
       await call(app, cookie, markerPath, "PATCH", { comment: CANARY }),
+      await call(app, cookie, markerPath, "PATCH", { learned: CANARY }),
+      await call(app, cookie, markerPath, "PATCH", { learned: CANARY.repeat(300) }),
+      await call(app, cookie, `${READING_API}/search`, "POST", { query: CANARY }),
+      await call(app, cookie, `${READING_API}/search`, "POST", { query: CANARY.repeat(20) }),
+      await call(app, cookie, `${READING_API}/questions`),
       // 外の書誌の API が落ちている（502）
       await call(app, cookie, `${READING_API}/catalog/search`, "POST", { q: CANARY }),
       await call(app, cookie, markerPath, "DELETE"),
       await call(app, cookie, path, "DELETE"),
     ];
     expect(responses.map((response) => response.status)).toEqual([
-      200, 200, 200, 400, 400, 200, 200, 502, 204, 204,
+      200, 200, 200, 200, 400, 400, 400, 200, 200, 200, 400, 200, 400, 200, 502, 204, 204,
     ]);
     expect(lines.length).toBeGreaterThan(0);
     expect(lines.join("\n")).not.toContain(CANARY);
+    expect(lines.join("\n")).not.toContain("canary-reading-purchase");
   });
 
   it("読みかえられない DB のエラーは、SQL に渡した値を含まないエラーになる", async () => {

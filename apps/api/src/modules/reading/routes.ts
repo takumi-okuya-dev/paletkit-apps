@@ -1,7 +1,8 @@
-// 読書記録の窓口（specs/reading/001-bookshelf-import/contracts/reading.md の11の窓口）。道の頭は /api/v1/reading（AD-15・AD-32）。
+// 読書記録の窓口（specs/reading/001-bookshelf-import/contracts/reading.md の11の窓口と、002-kindle-search の「探す」「あとで調べる」）。
+// 道の頭は /api/v1/reading（AD-15・AD-32）。
 // どの道もログインが要る（account の requireSession）。権限は access.ts の「持ち主か」だけで、ほかの人の記録は 404。
 // アプリが見えないときの 404 は、組み立てが付ける suite の requireApp（AD-16）。
-// 書誌の検索の言葉は URL に載せず、POST の本文で受ける（research R9）。本文（書名・マーカー・コメント）はログに出さない。
+// 書誌の検索の言葉と探す言葉は URL に載せず、POST の本文で受ける（research R9・002 の R5）。本文（書名・マーカー・コメント・分かったこと）はログに出さない。
 // DB のエラーは repository.ts の guardDbErrors で読みかえる（SQL に渡した値を、予期しないエラーのログに出さない）。
 import { OpenAPIHono, createRoute, z } from "@hono/zod-openapi";
 import * as contract from "@workspace/contracts/reading";
@@ -25,6 +26,7 @@ import {
   updateBook,
   updateMarker,
 } from "./repository.ts";
+import { listQuestions, searchMarkers } from "./search.ts";
 
 /** 本棚。 */
 const BookList = contract.BookList.openapi("ReadingBookList");
@@ -50,6 +52,14 @@ const MarkerImportResult = contract.MarkerImportResult.openapi("ReadingMarkerImp
 const MarkerUpdateInput = contract.MarkerUpdateInput.openapi("ReadingMarkerUpdateInput");
 /** マーカー。 */
 const Marker = contract.Marker.openapi("ReadingMarker");
+/** 探す入力。 */
+const SearchInput = contract.SearchInput.openapi("ReadingSearchInput", {
+  example: { query: "見本" },
+});
+/** 探した結果。 */
+const SearchResult = contract.SearchResult.openapi("ReadingSearchResult");
+/** あとで調べるの一覧。 */
+const QuestionList = contract.QuestionList.openapi("ReadingQuestionList");
 /** 書誌を探す入力。 */
 const CatalogSearchInput = contract.CatalogSearchInput.openapi("ReadingCatalogSearchInput", {
   example: { q: "9784873117782" },
@@ -213,7 +223,7 @@ function defineRoutes(deps: DomainRouteDeps) {
       path: `${api}/markers/{markerId}`,
       tags,
       operationId: "readingUpdateMarker",
-      summary: "マーカーを直す（コメント・? の印・章）",
+      summary: "マーカーを直す（コメント・? の印・章・分かったこと）",
       middleware: [session] as const,
       request: { params: MarkerParams, body: body(MarkerUpdateInput) },
       responses: { 200: json(Marker, "直したマーカー"), 400: invalidInputResponse, ...owned },
@@ -227,6 +237,32 @@ function defineRoutes(deps: DomainRouteDeps) {
       middleware: [session] as const,
       request: { params: MarkerParams },
       responses: { 204: { description: "消した" }, ...owned },
+    }),
+    search: createRoute({
+      method: "post",
+      path: `${api}/search`,
+      tags,
+      operationId: "readingSearch",
+      summary: "すべての本をまたいで探す（言葉は本文で受ける。1冊20件・全体100件）",
+      middleware: [session] as const,
+      request: { body: body(SearchInput) },
+      responses: {
+        200: json(SearchResult, "本ごとの当たった所"),
+        400: invalidInputResponse,
+        401: unauthenticatedResponse,
+      },
+    }),
+    listQuestions: createRoute({
+      method: "get",
+      path: `${api}/questions`,
+      tags,
+      operationId: "readingListQuestions",
+      summary: "あとで調べるの一覧（? の印のマーカー。調べていないものが先）",
+      middleware: [session] as const,
+      responses: {
+        200: json(QuestionList, "マーカーと本"),
+        401: unauthenticatedResponse,
+      },
     }),
   };
 }
@@ -359,5 +395,14 @@ export function readingRoutes(deps: DomainRouteDeps) {
         }),
       );
       return c.body(null, 204);
+    })
+    .openapi(routes.search, async (c) => {
+      const { accountId } = currentAccount(c);
+      const { query } = c.req.valid("json");
+      return c.json(await guardDbErrors(() => searchMarkers(db, accountId, query)), 200);
+    })
+    .openapi(routes.listQuestions, async (c) => {
+      const { accountId } = currentAccount(c);
+      return c.json({ items: await guardDbErrors(() => listQuestions(db, accountId)) }, 200);
     });
 }

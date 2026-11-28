@@ -1,14 +1,39 @@
 // 本の画面：分かりたいこと・章ごとに本の中の順・コメントを直す（? で印）・印の付け外し・マーカーを消す前に確かめる・本の設定。
+// reading-002：マーカーのある章と章ごとの数（押すとその章へ）・分かったこと・道のハッシュのマーカーへ移る。
+// reading-003：買う所（買ったかどうか・リンクを貼る・開く先のドメインと新しいタブ・https でないリンクの知らせ）・取りこみで読んでいる途中にした知らせ・マーカーがないときの案内。
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderWithRouter } from "../../lib/testing.tsx";
-import { BookPage, groupByChapter } from "./BookPage.tsx";
+import { BookPage, chapterCounts, groupByChapter, hostOf } from "./BookPage.tsx";
+import { clearStartedReading, noteStartedReading } from "./import-session.ts";
 import { BOOK, BOOK_ID, SUMMARY, stubReadingApi } from "./test-api.ts";
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  window.location.hash = "";
+  clearStartedReading();
 });
+
+/** 架空の買う所のリンク。 */
+const SHOP_URL = "https://shop.example.com/books/0000000000?ref=someone";
+
+/**
+ * 本（変えた欄つき）と本棚に答え、本を直す要求を受ける。
+ * @param book 本
+ * @returns 送られた要求
+ */
+function stubBook(book: typeof BOOK) {
+  return stubReadingApi((request) => {
+    if (request.method === "GET" && request.path === `/api/v1/reading/books/${BOOK_ID}`)
+      return Response.json(book);
+    if (request.method === "GET" && request.path === "/api/v1/reading/books")
+      return Response.json({ items: [SUMMARY] });
+    if (request.method === "PATCH") return Response.json({ ...book, ...(request.body as object) });
+    return undefined;
+  });
+}
 
 /**
  * 本と本棚に答え、書く要求を受ける。
@@ -35,7 +60,10 @@ describe("本の画面", () => {
     renderWithRouter(<BookPage bookId={BOOK_ID} />);
     expect(await screen.findByRole("heading", { name: "見本のネットワーク入門" })).toBeVisible();
     expect(screen.getByText("仕組みを説明できるようになる")).toBeVisible();
-    const sections = screen.getAllByRole("region");
+    // 章のまとまり（aria-label のあるもの。「買う所」は見出しで名前を付けている）
+    const sections = screen
+      .getAllByRole("region")
+      .filter((section) => section.hasAttribute("aria-label"));
     expect(sections.map((section) => section.getAttribute("aria-label"))).toEqual([
       "2章 見本の通信",
       "3章 見本の窓口",
@@ -82,6 +110,141 @@ describe("本の画面", () => {
         `/api/v1/reading/markers/${BOOK.markers[0]?.id}`,
       );
     });
+  });
+
+  it("マーカーのある章と数を出し、押すとその章の見出しへ移る。分かったことを出す", async () => {
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    const [a, b] = BOOK.markers as [(typeof BOOK.markers)[number], (typeof BOOK.markers)[number]];
+    stubReadingApi((request) =>
+      request.path === `/api/v1/reading/books/${BOOK_ID}`
+        ? Response.json({
+            ...BOOK,
+            markers: [
+              a,
+              { ...b, learned: "見本の分かったこと", researchedAt: "2026-11-28T10:00:00.000Z" },
+            ],
+          })
+        : undefined,
+    );
+    const user = userEvent.setup();
+    renderWithRouter(<BookPage bookId={BOOK_ID} />);
+    expect(await screen.findByText("見本の分かったこと")).toBeVisible();
+    await user.click(screen.getByText("マーカーのある章（2）"));
+    await user.click(screen.getByRole("button", { name: "3章 見本の窓口" }));
+    const heading = screen.getByRole("heading", { name: /^3章 見本の窓口/ });
+    expect(heading).toHaveFocus();
+    expect(scroll).toHaveBeenCalled();
+  });
+
+  it("道のハッシュ #marker-<id> があれば、そのマーカーへ移る", async () => {
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    const target = BOOK.markers[1]?.id ?? "";
+    window.location.hash = `#marker-${target}`;
+    stub();
+    renderWithRouter(<BookPage bookId={BOOK_ID} />);
+    await screen.findByText("見本のマーカーの文 B");
+    await waitFor(() => expect(document.getElementById(`marker-${target}`)).toHaveFocus());
+    expect(scroll).toHaveBeenCalledWith({ block: "start" });
+  });
+
+  it("買ったかどうかを選ぶと送る。リンクがなければ「リンクを貼る」", async () => {
+    const sent = stubBook(BOOK);
+    const user = userEvent.setup();
+    renderWithRouter(<BookPage bookId={BOOK_ID} />);
+    const section = await screen.findByRole("region", { name: "買う所" });
+    const group = within(section).getByRole("radiogroup", { name: "買ったか" });
+    expect(within(group).getByRole("radio", { name: "なし" })).toBeChecked();
+    expect(within(section).queryByRole("link")).toBeNull();
+    await user.click(within(group).getByRole("radio", { name: "買う予定" }));
+    await waitFor(() => {
+      expect(sent.find((request) => request.method === "PATCH")).toMatchObject({
+        path: `/api/v1/reading/books/${BOOK_ID}`,
+        body: { purchaseStatus: "planned" },
+      });
+    });
+    expect(within(section).getByRole("button", { name: "リンクを貼る" })).toBeVisible();
+  });
+
+  it("リンクを貼って保存すると送る。https でなければ送らずに知らせる", async () => {
+    const sent = stubBook(BOOK);
+    const user = userEvent.setup();
+    renderWithRouter(<BookPage bookId={BOOK_ID} />);
+    const section = await screen.findByRole("region", { name: "買う所" });
+    await user.click(within(section).getByRole("button", { name: "リンクを貼る" }));
+    const field = within(section).getByRole("textbox", { name: "買う所のリンク" });
+    await user.type(field, "http://shop.example.com/");
+    await user.click(within(section).getByRole("button", { name: "保存" }));
+    expect(
+      within(section).getByText("買う所は https:// で始まる URL を貼ってください。"),
+    ).toBeVisible();
+    expect(sent.filter((request) => request.method === "PATCH")).toEqual([]);
+    await user.clear(field);
+    await user.type(field, `  ${SHOP_URL}  `);
+    await user.click(within(section).getByRole("button", { name: "保存" }));
+    await waitFor(() => {
+      expect(sent.find((request) => request.method === "PATCH")?.body).toEqual({
+        purchaseUrl: SHOP_URL,
+      });
+    });
+  });
+
+  it("リンクがあれば、開く先のドメインつきで新しいタブで開く。買ったなら「買った所を開く」。リンクは書きかえない", async () => {
+    stubBook({ ...BOOK, purchaseStatus: "planned", purchaseUrl: SHOP_URL });
+    const { unmount } = renderWithRouter(<BookPage bookId={BOOK_ID} />);
+    const open = await screen.findByRole("link", { name: /買う所を開く（shop\.example\.com）/ });
+    expect(open).toHaveAttribute("href", SHOP_URL);
+    expect(open).toHaveAttribute("target", "_blank");
+    expect(open).toHaveAttribute("rel", "noopener noreferrer");
+    expect(screen.getByRole("button", { name: "リンクを直す" })).toBeVisible();
+    unmount();
+    vi.unstubAllGlobals();
+    stubBook({ ...BOOK, purchaseStatus: "bought", purchaseUrl: SHOP_URL });
+    renderWithRouter(<BookPage bookId={BOOK_ID} />);
+    expect(await screen.findByRole("link", { name: /買った所を開く/ })).toHaveAttribute(
+      "href",
+      SHOP_URL,
+    );
+  });
+
+  it("開く先のドメインは URL から取り出す（読めなければ null）", () => {
+    expect(hostOf(SHOP_URL)).toBe("shop.example.com");
+    expect(hostOf("見本")).toBeNull();
+  });
+
+  it("取りこみで読んでいる途中にした本は、1回だけ知らせる", async () => {
+    stubBook(BOOK);
+    noteStartedReading(BOOK_ID);
+    const { unmount } = renderWithRouter(<BookPage bookId={BOOK_ID} />);
+    expect(
+      await screen.findByText("マーカーを取りこんだので、状態を「読んでいる途中」にしました。"),
+    ).toBeVisible();
+    unmount();
+    renderWithRouter(<BookPage bookId={BOOK_ID} />);
+    await screen.findByRole("heading", { name: "見本のネットワーク入門" });
+    expect(screen.queryByText(/状態を「読んでいる途中」にしました/)).toBeNull();
+  });
+
+  it("マーカーがなければ、読み始めたら取りこめることと「取りこむ」を出す", async () => {
+    stubBook({ ...BOOK, status: "interested", markers: [], markerCount: 0 });
+    renderWithRouter(<BookPage bookId={BOOK_ID} />);
+    expect(
+      await screen.findByText("まだマーカーがありません。読み始めたら取りこめます。"),
+    ).toBeVisible();
+    expect(screen.getByRole("link", { name: "取りこむ" })).toHaveAttribute(
+      "href",
+      "/reading/import",
+    );
+  });
+
+  it("章ごとの数は、離れて出てきた同じ章を1つに数える", () => {
+    const [a, b] = BOOK.markers as [(typeof BOOK.markers)[number], (typeof BOOK.markers)[number]];
+    expect(chapterCounts([a, b, { ...a, id: "x" }, { ...b, id: "y", chapter: null }])).toEqual([
+      { name: "2章 見本の通信", count: 2 },
+      { name: "3章 見本の窓口", count: 1 },
+      { name: null, count: 1 },
+    ]);
   });
 
   it("章のまとまりは、離れて出てきた同じ章を別にする", () => {

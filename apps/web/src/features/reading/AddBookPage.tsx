@@ -1,16 +1,24 @@
 // 本を足す画面（/reading/books/new。US1・FR-001〜FR-006）。書名か ISBN で書誌を探し、候補を選ぶと書名・著者・ISBN・書影が入る。
 // 見つからなければ、書名と著者を手で書く。書誌の出どころ（国立国会図書館サーチ）を書く（補足 8章の帰属）。
 // 検索の言葉は画面の状態だけに持ち、道に載せない。足したら、その本の画面へ移る。
+// 状態を選べる（最初は読んでいる途中。気になる本・これから読む本はマーカーなしで足せる。reading-003 の US2・research R3）。
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { READING_SOURCES, READING_SOURCE_LABELS } from "@workspace/contracts/reading";
+import {
+  READING_BOOK_STATUSES,
+  READING_BOOK_STATUS_LABELS,
+  READING_SOURCES,
+  READING_SOURCE_LABELS,
+} from "@workspace/contracts/reading";
 import type {
   CatalogItem,
+  ReadingBookStatus,
   ReadingCatalogSource,
   ReadingSource,
 } from "@workspace/contracts/reading";
 import { Button } from "@workspace/ui/components/button";
 import { ButtonRow } from "@workspace/ui/components/button-row";
+import { ChoiceChips } from "@workspace/ui/components/choice-chips";
 import { Field } from "@workspace/ui/components/field";
 import { Input } from "@workspace/ui/components/input";
 import { ResponseMessage } from "@workspace/ui/components/response-message";
@@ -50,6 +58,7 @@ function AddBook() {
   const [author, setAuthor] = useState("");
   const [want, setWant] = useState("");
   const [sources, setSources] = useState<ReadingSource[]>([]);
+  const [status, setStatus] = useState<ReadingBookStatus>("reading");
   const [picked, setPicked] = useState<Picked>(MANUAL);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string>();
@@ -119,6 +128,7 @@ function AddBook() {
         author,
         want,
         sources,
+        status,
         isbn: picked.isbn,
         coverUrl: picked.coverUrl,
         catalogSource: picked.catalogSource,
@@ -208,6 +218,16 @@ function AddBook() {
         <Field label="著者">
           <Input value={author} onChange={(e) => setAuthor(e.target.value)} />
         </Field>
+        <ChoiceChips
+          label="状態"
+          description="気になる本・これから読む本は、マーカーがなくても足せます。あとから本の画面で変えられます。"
+          options={READING_BOOK_STATUSES.map((value) => ({
+            value,
+            label: READING_BOOK_STATUS_LABELS[value],
+          }))}
+          value={status}
+          onValueChange={setStatus}
+        />
         <Field label="この本で分かりたいこと" description="任意。あとから直せます。">
           <Textarea rows={3} value={want} onChange={(e) => setWant(e.target.value)} />
         </Field>

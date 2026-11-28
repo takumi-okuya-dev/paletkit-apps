@@ -13,4 +13,6 @@ export const READING_ROUTE_PATTERNS = {
   import: "/reading/import",
   /** 確かめてから入れる */
   confirm: "/reading/import/confirm",
+  /** あとで調べる（reading-002） */
+  questions: "/reading/questions",
 } as const;
