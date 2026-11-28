@@ -168,7 +168,7 @@ describe("読書記録の窓口", () => {
           { text: "", comment: "? コメントだけ", page: 2, position: 200_000, question: true },
         ]),
       );
-      expect(result).toEqual({ inserted: 3, updated: 0, unchanged: 0 });
+      expect(result).toEqual({ inserted: 3, updated: 0, unchanged: 0, startedReading: false });
       const read = await readBook(book.id);
       expect(read.markers.map((marker) => marker.page)).toEqual([1, 2, 3]);
       expect(read.markers[1]).toMatchObject({
@@ -227,7 +227,7 @@ describe("読書記録の窓口", () => {
           sampleMarker(3),
         ]),
       );
-      expect(again).toEqual({ inserted: 1, updated: 0, unchanged: 3 });
+      expect(again).toEqual({ inserted: 1, updated: 0, unchanged: 3, startedReading: false });
       expect((await readBook(book.id)).markers).toHaveLength(3);
     });
 
@@ -254,7 +254,7 @@ describe("読書記録の窓口", () => {
           sampleMarker(3, { comment: "? 調べる", question: true, chapter: "べつの章" }),
         ]),
       );
-      expect(result).toEqual({ inserted: 0, updated: 1, unchanged: 2 });
+      expect(result).toEqual({ inserted: 0, updated: 1, unchanged: 2, startedReading: false });
       const markers = (await readBook(book.id)).markers;
       expect(markers.map((marker) => marker.comment)).toEqual([
         "読書記録で直した",
@@ -275,7 +275,7 @@ describe("読書記録の窓口", () => {
       const result = await importResult(
         await importMarkers(app, owner.cookie, book.id, [sampleMarker(1, { comment: "新しい" })]),
       );
-      expect(result).toEqual({ inserted: 0, updated: 0, unchanged: 1 });
+      expect(result).toEqual({ inserted: 0, updated: 0, unchanged: 1, startedReading: false });
       expect((await readBook(book.id)).markers).toEqual([]);
     });
   });

@@ -1,7 +1,7 @@
 // 読書記録の読み書き（specs/reading/001-bookshelf-import/data-model.md・research.md R3・R4）。窓口（routes.ts）だけが呼ぶ。
 // マーカーの鍵は、受けた中身から markerKey で作り直す（画面の鍵を信じない）。取りこみは INSERT … ON CONFLICT で、
 // 読書記録で直したコメント・付け外した ? の印・消したマーカーを上書きしない（R4）。本文（書名・マーカー・コメント）はログに渡さない。
-import { READING_ERRORS, markerKey } from "@workspace/contracts/reading";
+import { READING_BOOK_STATUSES, READING_ERRORS, markerKey } from "@workspace/contracts/reading";
 import type {
   Book,
   BookCreateInput,
@@ -13,6 +13,7 @@ import type {
   MarkerUpdateInput,
   ReadingBookStatus,
   ReadingMarkerSource,
+  ReadingPurchaseStatus,
   ReadingSource,
 } from "@workspace/contracts/reading";
 import { and, asc, count, desc, eq, isNull, sql } from "drizzle-orm";
@@ -82,6 +83,7 @@ function toSummary(row: OwnedBook, markerCount: number): BookSummary {
     author: row.author,
     coverUrl: row.coverUrl,
     status: row.status as ReadingBookStatus,
+    purchaseStatus: row.purchaseStatus as ReadingPurchaseStatus,
     sources: row.sources as ReadingSource[],
     markerCount,
     lastImportedAt: row.lastImportedAt ? row.lastImportedAt.toISOString() : null,
@@ -89,7 +91,20 @@ function toSummary(row: OwnedBook, markerCount: number): BookSummary {
 }
 
 /**
- * 本棚（読んでいる本が上・最後に取りこんだ順・作った順。FR-007）。
+ * 本棚の並び：状態の並び（約束の READING_BOOK_STATUSES。読んでいる途中が上）・最後に取りこんだ順・作った順
+ * （reading-003 の research R5。search.ts の本棚の順も同じものを使う）。
+ */
+export const SHELF_ORDER = [
+  sql`array_position(array[${sql.join(
+    READING_BOOK_STATUSES.map((status) => sql`${status}`),
+    sql`, `,
+  )}]::text[], ${readingBook.status})`,
+  sql`${readingBook.lastImportedAt} desc nulls last`,
+  desc(readingBook.createdAt),
+] as const;
+
+/**
+ * 本棚（SHELF_ORDER の順。FR-007・reading-003 の FR-006）。
  * @param db DB
  * @param ownerAccountId 持ち主
  * @returns 本棚の本
@@ -99,11 +114,7 @@ export async function listBooks(db: Executor, ownerAccountId: string): Promise<B
     .select()
     .from(readingBook)
     .where(eq(readingBook.ownerAccountId, ownerAccountId))
-    .orderBy(
-      sql`case when ${readingBook.status} = 'reading' then 0 else 1 end`,
-      sql`${readingBook.lastImportedAt} desc nulls last`,
-      desc(readingBook.createdAt),
-    );
+    .orderBy(...SHELF_ORDER);
   const counts = await db
     .select({ bookId: readingMarker.bookId, n: count() })
     .from(readingMarker)
@@ -136,6 +147,7 @@ export async function insertBook(
       catalogSource: input.catalogSource,
       want: input.want ?? null,
       sources: input.sources ?? [],
+      status: input.status ?? "reading",
     })
     .returning({ id: readingBook.id });
   if (!row) throw new Error("本を足せませんでした。");
@@ -147,7 +159,7 @@ export async function insertBook(
  * @param row マーカーの行
  * @returns マーカー
  */
-function toMarker(row: OwnedMarker): Marker {
+export function toMarker(row: OwnedMarker): Marker {
   return {
     id: row.id,
     source: row.source as ReadingMarkerSource,
@@ -158,6 +170,8 @@ function toMarker(row: OwnedMarker): Marker {
     text: row.text,
     comment: row.comment,
     question: row.question,
+    learned: row.learned,
+    researchedAt: row.researchedAt ? row.researchedAt.toISOString() : null,
   };
 }
 
@@ -178,6 +192,7 @@ export async function bookOf(db: Executor, book: OwnedBook): Promise<Book> {
     isbn: book.isbn,
     want: book.want,
     catalogSource: book.catalogSource,
+    purchaseUrl: book.purchaseUrl,
     markers: markers.map(toMarker),
   };
 }
@@ -199,6 +214,8 @@ export async function updateBook(
   if (input.want !== undefined) values.want = input.want;
   if (input.status !== undefined) values.status = input.status;
   if (input.sources !== undefined) values.sources = input.sources;
+  if (input.purchaseStatus !== undefined) values.purchaseStatus = input.purchaseStatus;
+  if (input.purchaseUrl !== undefined) values.purchaseUrl = input.purchaseUrl;
   if (Object.keys(values).length === 0) return;
   await db.update(readingBook).set(values).where(eq(readingBook.id, book.id));
 }
@@ -235,16 +252,20 @@ function bookSourceOf(source: ReadingMarkerSource): ReadingSource {
   return source === "paste" ? "other" : source;
 }
 
+/** まだ読み始めていない状態（マーカーを取りこむと読んでいる途中にする。reading-003 の research R4）。 */
+const NOT_STARTED: ReadonlySet<string> = new Set<ReadingBookStatus>(["to_read", "interested"]);
+
 /**
  * マーカーの束を取りこむ（research R4）。
  * - 鍵の重なる行は、読書記録で直していなければコメントと ? の印を新しくし、章は空のときだけ埋める。
  * - 消したマーカーは変えない。束の中で同じ鍵が2つあれば、先のものだけを使う。
  * - 本の最後に取りこんだ時刻と、読む場所を新しくする。
+ * - 本が「これから読む」「気になる」なら、読んでいる途中にする（マーカーがあるのは読み始めた本。reading-003 の research R4）。
  * @param db DB（トランザクション）
  * @param book 持ち主を確かめた本（行を押さえたもの）
  * @param source どこから取りこんだか
  * @param items 取りこむマーカー
- * @returns 入った・新しくなった・変わらなかった数
+ * @returns 入った・新しくなった・変わらなかった数と、状態を読んでいる途中に変えたか
  */
 export async function importMarkers(
   db: Executor,
@@ -292,15 +313,21 @@ export async function importMarkers(
   const inserted = changed.filter((row) => row.inserted).length;
   const updated = changed.length - inserted;
   const nextSources = [...new Set([...(book.sources as ReadingSource[]), bookSourceOf(source)])];
+  const startedReading = NOT_STARTED.has(book.status);
   await db
     .update(readingBook)
-    .set({ lastImportedAt: sql`now()`, sources: nextSources })
+    .set({
+      lastImportedAt: sql`now()`,
+      sources: nextSources,
+      ...(startedReading ? { status: "reading" } : {}),
+    })
     .where(eq(readingBook.id, book.id));
-  return { inserted, updated, unchanged: items.length - inserted - updated };
+  return { inserted, updated, unchanged: items.length - inserted - updated, startedReading };
 }
 
 /**
  * マーカーを直す（コメントを変えたら comment_edited、印を変えたら question_edited を立てる。R4）。
+ * 分かったことを入れたら調べた時刻を今にし、消したら両方を消す（reading-002 の research R6）。
  * @param db DB
  * @param marker 持ち主を確かめたマーカー
  * @param input 直す欄
@@ -324,6 +351,10 @@ export async function updateMarker(
   }
   if (input.chapter !== undefined && input.chapter !== marker.chapter)
     values.chapter = input.chapter;
+  if (input.learned !== undefined && input.learned !== marker.learned) {
+    values.learned = input.learned;
+    values.researchedAt = input.learned === null ? null : new Date();
+  }
   if (Object.keys(values).length === 0) return toMarker(marker);
   const [row] = await db
     .update(readingMarker)
@@ -349,8 +380,9 @@ export async function deleteMarker(db: Executor, marker: OwnedMarker): Promise<v
 /**
  * 本をまとめる（data-model「本をまとめる」）。元のマーカーを（消したものも含めて）まとめ先に写す。
  * 同じ鍵のマーカーは1つにし、コメントはまとめ先にあればそれを、なければ元のものを使う。? の印と「直した」の印はどちらかにあれば立てる。
- * 章はまとめ先が空なら元のもの。消した印は、両方で消していたときだけ残す（片方で生きていれば生かす）。
+ * 章と分かったこと（と調べた時刻）は、まとめ先が空なら元のもの。消した印は、両方で消していたときだけ残す（片方で生きていれば生かす）。
  * 元の本を消し（CASCADE で元のマーカーも消える）、まとめ先の読む場所に元の読む場所を足す。
+ * まとめ先の状態はそのまま。まとめ先の買ったかどうかが「なし」でリンクもなければ、元の本の2つを使う（reading-003 の research R7）。
  * @param db DB（トランザクション）
  * @param from まとめる元（行を押さえたもの）
  * @param into まとめ先（行を押さえたもの）
@@ -368,10 +400,12 @@ export async function mergeBooks(
   const moved = await db.execute<{ deleted_at: Date | null; inserted: boolean }>(sql`
     insert into ${readingMarker} (
       book_id, owner_account_id, source, chapter, page, location, position, text, comment,
-      comment_edited, question, question_edited, dedupe_key, deleted_at, created_at
+      comment_edited, question, question_edited, learned, researched_at, dedupe_key, deleted_at,
+      created_at
     )
     select ${into.id}, owner_account_id, source, chapter, page, location, position, text, comment,
-      comment_edited, question, question_edited, dedupe_key, deleted_at, created_at
+      comment_edited, question, question_edited, learned, researched_at, dedupe_key, deleted_at,
+      created_at
     from ${readingMarker}
     where book_id = ${from.id}
     on conflict (book_id, dedupe_key) do update set
@@ -380,6 +414,13 @@ export async function mergeBooks(
       question = ${readingMarker}.question or excluded.question,
       question_edited = ${readingMarker}.question_edited or excluded.question_edited,
       chapter = coalesce(${readingMarker}.chapter, excluded.chapter),
+      learned = case
+        when ${readingMarker}.learned is null then excluded.learned else ${readingMarker}.learned
+      end,
+      researched_at = case
+        when ${readingMarker}.learned is null then excluded.researched_at
+        else ${readingMarker}.researched_at
+      end,
       deleted_at = case
         when ${readingMarker}.deleted_at is not null and excluded.deleted_at is not null
         then ${readingMarker}.deleted_at
@@ -393,6 +434,15 @@ export async function mergeBooks(
   const nextSources = [
     ...new Set([...(into.sources as ReadingSource[]), ...(from.sources as ReadingSource[])]),
   ];
-  await db.update(readingBook).set({ sources: nextSources }).where(eq(readingBook.id, into.id));
+  const takePurchase = into.purchaseStatus === "none" && into.purchaseUrl === null;
+  await db
+    .update(readingBook)
+    .set({
+      sources: nextSources,
+      ...(takePurchase
+        ? { purchaseStatus: from.purchaseStatus, purchaseUrl: from.purchaseUrl }
+        : {}),
+    })
+    .where(eq(readingBook.id, into.id));
   return { movedCount, duplicateCount: (live?.n ?? 0) - movedCount };
 }

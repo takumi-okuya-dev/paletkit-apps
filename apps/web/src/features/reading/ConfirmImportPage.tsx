@@ -17,10 +17,10 @@ import { errorMessage } from "../../lib/api.ts";
 import { Page } from "../../lib/page.tsx";
 import { SessionGate } from "../account/index.ts";
 import { createBook, fetchMarkerKeys, importMarkerBatch } from "./api.ts";
-import { READING_MARKER_LIMITS } from "@workspace/contracts/reading";
+import { READING_BOOK_LIMITS, READING_MARKER_LIMITS } from "@workspace/contracts/reading";
 import { splitIntoBatches } from "./batches.ts";
 import type { ImportedMarker } from "./import/goodnotes.ts";
-import { clearImportDraft, getImportDraft } from "./import-session.ts";
+import { clearImportDraft, getImportDraft, noteStartedReading } from "./import-session.ts";
 import type { ImportDraft } from "./import-session.ts";
 import { READING_QUERY_KEYS, useBooks } from "./queries.ts";
 import { LoadError, Loading } from "./states.tsx";
@@ -29,13 +29,41 @@ import { LoadError, Loading } from "./states.tsx";
 const NEW_BOOK = "__new__";
 
 /**
- * ファイルの名前にいちばん近い本（書名の言葉がファイルの名前に多く入っている本。なければ最初の読んでいる本）。
+ * 書名の言葉をそろえる（NFKC・小文字・空白をつめる）。
+ * @param value 書名
+ * @returns そろえた書名
+ */
+function normalizeTitle(value: string): string {
+  return value.normalize("NFKC").toLowerCase().replace(/\s+/gu, "");
+}
+
+/**
+ * 読み取った中身にいちばん近い本。
+ * 書き出しに書名があれば（Kindle）、書名が同じ本、なければ書名どうしの片方がもう片方を含む本（副題・シリーズ名の違い）を選び、
+ * どちらもなければ null（新しく登録する）。
+ * 書名がなければ（GoodNotes・貼り付け）、書名の言葉がファイルの名前に多く入っている本、なければ最初の読んでいる本。
  * @param books 本棚の本
  * @param fileName ファイルの名前
- * @returns 本の ID（本がなければ null）
+ * @param bookTitle 書き出しに入っていた書名
+ * @returns 本の ID（本がないか、書名が同じ本がなければ null）
  */
-export function guessBook(books: readonly BookSummary[], fileName: string | null): string | null {
+export function guessBook(
+  books: readonly BookSummary[],
+  fileName: string | null,
+  bookTitle: string | null = null,
+): string | null {
   if (books.length === 0) return null;
+  if (bookTitle !== null) {
+    const title = normalizeTitle(bookTitle);
+    const exact = books.find((book) => normalizeTitle(book.title) === title);
+    if (exact) return exact.id;
+    // 短すぎる書名（1字）は、たまたま含まれることがあるので比べない
+    const contained = books.find((book) => {
+      const other = normalizeTitle(book.title);
+      return other.length >= 2 && (title.includes(other) || other.includes(title));
+    });
+    return contained?.id ?? null;
+  }
   const name = (fileName ?? "").normalize("NFKC").toLowerCase();
   let best: { id: string; score: number } | undefined;
   for (const book of books) {
@@ -48,6 +76,22 @@ export function guessBook(books: readonly BookSummary[], fileName: string | null
     if (score > 0 && (!best || score > best.score)) best = { id: book.id, score };
   }
   return best?.id ?? books.find((book) => book.status === "reading")?.id ?? books[0]?.id ?? null;
+}
+
+/** コメントの付け先の候補にする、位置の離れの上限（ページのない Kindle のマーカー）。 */
+const NEARBY_LOCATION = 10;
+
+/**
+ * コメントの付け先の候補か（ページがあれば同じページ、なければ位置が近いもの）。
+ * @param candidate 候補のマーカー
+ * @param marker コメントのあるマーカー
+ * @returns 候補なら true
+ */
+function isNearby(candidate: ImportedMarker, marker: ImportedMarker): boolean {
+  if (marker.page !== undefined) return candidate.page === marker.page;
+  if (marker.location !== undefined && candidate.location !== undefined)
+    return Math.abs(candidate.location - marker.location) <= NEARBY_LOCATION;
+  return candidate === marker;
 }
 
 /**
@@ -102,7 +146,10 @@ function Confirm({ draft }: { draft: ImportDraft }) {
   const books = useBooks();
   const [markers, setMarkers] = useState<ImportedMarker[]>(draft.markers);
   const [bookId, setBookId] = useState<string | null>(draft.bookId);
-  const [newTitle, setNewTitle] = useState("");
+  // 書き出しの書名は、本の書名の上限で切って入れておく（長い副題つきの書名で、登録が断られないように）
+  const [newTitle, setNewTitle] = useState(
+    [...(draft.bookTitle ?? "")].slice(0, READING_BOOK_LIMITS.title).join(""),
+  );
   const [existingKeys, setExistingKeys] = useState<Set<string>>();
   const [newCount, setNewCount] = useState<number>();
   const [sending, setSending] = useState<{ done: number; total: number }>();
@@ -112,8 +159,8 @@ function Confirm({ draft }: { draft: ImportDraft }) {
   // 本棚を読み終えたら、ファイルの名前に近い本を選んでおく（まだ選んでいなければ）
   useEffect(() => {
     if (bookId === null && books.data)
-      setBookId(guessBook(books.data.items, draft.fileName) ?? NEW_BOOK);
-  }, [books.data, bookId, draft.fileName]);
+      setBookId(guessBook(books.data.items, draft.fileName, draft.bookTitle) ?? NEW_BOOK);
+  }, [books.data, bookId, draft.fileName, draft.bookTitle]);
 
   // 選んだ本の鍵を読み、新しいマーカーの数を数える（research R7）
   useEffect(() => {
@@ -232,7 +279,9 @@ function Confirm({ draft }: { draft: ImportDraft }) {
       setSending({ done: 0, total: batches.length });
       for (const [index, batch] of batches.entries()) {
         if (!mounted.current) return;
-        await importMarkerBatch(target, { source: draft.source, markers: batch });
+        const result = await importMarkerBatch(target, { source: draft.source, markers: batch });
+        // これから読む・気になるの本は、最初の束で読んでいる途中になる（本の画面で知らせる。あとの束が失敗して送り直しても知らせるよう、すぐ覚える）
+        if (result.startedReading) noteStartedReading(target);
         if (mounted.current) setSending({ done: index + 1, total: batches.length });
       }
       clearImportDraft();
@@ -297,6 +346,12 @@ function Confirm({ draft }: { draft: ImportDraft }) {
             文が長すぎるマーカー（{draft.skippedCount}件）は入れません。
           </ResponseMessage>
         ) : null}
+        {draft.truncatedCount > 0 ? (
+          <ResponseMessage tone="info">
+            「…」で終わるマーカーが{draft.truncatedCount}
+            件あります。出版社の決めた上限で、文が途中で切れたかもしれません。
+          </ResponseMessage>
+        ) : null}
         {draft.skippedLines.length > 0 ? (
           <ResponseMessage tone="info">
             長すぎる行（{draft.skippedLines.join("・")}行目）は入れません。
@@ -324,7 +379,7 @@ function Confirm({ draft }: { draft: ImportDraft }) {
               const samePage = markers
                 .map((candidate, candidateIndex) => ({ candidate, candidateIndex }))
                 .filter(
-                  ({ candidate }) => candidate.page === marker.page && candidate.text.trim() !== "",
+                  ({ candidate }) => isNearby(candidate, marker) && candidate.text.trim() !== "",
                 );
               return (
                 <li key={`${index}-${marker.comment}`}>

@@ -1,4 +1,4 @@
-// 読書記録の表の結合のテスト（本物の PostgreSQL・specs/reading/001-bookshelf-import/data-model.md）：長さの CHECK と約束の上限が
+// 読書記録の表の結合のテスト（本物の PostgreSQL・specs/reading/001-bookshelf-import・002-kindle-search の data-model.md）：長さの CHECK と約束の上限が
 // 食い違わない・選択肢と形（ISBN・書影の URL・ページ・鍵）・一意（本と鍵）・持ち主の違う本にマーカーを付けられない・消し方。
 // 窓口はまだないので、表に直に書いて確かめる（pr1。窓口は pr2）。
 import "@hono/zod-openapi";
@@ -8,6 +8,7 @@ import {
   READING_CATALOG_SOURCES,
   READING_MARKER_LIMITS,
   READING_MARKER_SOURCES,
+  READING_PURCHASE_STATUSES,
   READING_SOURCES,
 } from "@workspace/contracts/reading";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -155,6 +156,10 @@ describe("読書記録の表", () => {
   it("選択肢は約束と同じものだけ", async () => {
     for (const status of READING_BOOK_STATUSES) await insertBook({ status });
     await expectRejected(() => insertBook({ status: "unread" }), CHECK);
+    for (const purchase of READING_PURCHASE_STATUSES) {
+      await insertBook({ purchase_status: purchase });
+    }
+    await expectRejected(() => insertBook({ purchase_status: "ordered" }), CHECK);
     for (const source of READING_CATALOG_SOURCES) await insertBook({ catalog_source: source });
     await expectRejected(() => insertBook({ catalog_source: "google" }), CHECK);
     await insertBook({ sources: [...READING_SOURCES] });
@@ -189,6 +194,59 @@ describe("読書記録の表", () => {
     await expectRejected(() => insertMarker(bookId, { page: 0, dedupe_key: KEY_B }), CHECK);
     await expectRejected(() => insertMarker(bookId, { location: 0, dedupe_key: KEY_B }), CHECK);
     await expectRejected(() => insertMarker(bookId, { dedupe_key: "A".repeat(64) }), CHECK);
+  });
+
+  it("買ったかどうかは既定でなし。買う所のリンクは null か https:// で始まる 2,000字まで（reading-003）", async () => {
+    const bookId = await insertBook();
+    const result = await database.pool.query<{
+      purchase_status: string;
+      purchase_url: string | null;
+    }>("SELECT purchase_status, purchase_url FROM reading_book WHERE id = $1", [bookId]);
+    expect(result.rows[0]).toEqual({ purchase_status: "none", purchase_url: null });
+    const head = "https://example.com/";
+    await insertBook({
+      purchase_url: head + "a".repeat(READING_BOOK_LIMITS.purchaseUrl - head.length),
+    });
+    await expectRejected(
+      () =>
+        insertBook({
+          purchase_url: head + "a".repeat(READING_BOOK_LIMITS.purchaseUrl - head.length + 1),
+        }),
+      CHECK,
+    );
+    await expectRejected(() => insertBook({ purchase_url: "http://example.com/" }), CHECK);
+    await expectRejected(() => insertBook({ purchase_url: "javascript:alert(1)" }), CHECK);
+  });
+
+  it("分かったことは null か 1〜2,000字で、調べた時刻と組で持つ（reading-002）", async () => {
+    const bookId = await insertBook();
+    const now = new Date().toISOString();
+    await insertMarker(bookId, {
+      learned: "📚".repeat(READING_MARKER_LIMITS.learned),
+      researched_at: now,
+    });
+    await insertMarker(bookId, { dedupe_key: "1".padStart(64, "0") });
+    await expectRejected(
+      () =>
+        insertMarker(bookId, {
+          learned: "📚".repeat(READING_MARKER_LIMITS.learned + 1),
+          researched_at: now,
+          dedupe_key: KEY_B,
+        }),
+      CHECK,
+    );
+    await expectRejected(
+      () => insertMarker(bookId, { learned: "", researched_at: now, dedupe_key: KEY_B }),
+      CHECK,
+    );
+    await expectRejected(
+      () => insertMarker(bookId, { learned: "分かった", dedupe_key: KEY_B }),
+      CHECK,
+    );
+    await expectRejected(
+      () => insertMarker(bookId, { researched_at: now, dedupe_key: KEY_B }),
+      CHECK,
+    );
   });
 
   it("マーカーは文かコメントのどちらかがある", async () => {

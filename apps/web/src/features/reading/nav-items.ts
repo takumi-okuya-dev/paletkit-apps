@@ -1,4 +1,5 @@
-// 外枠のナビに出す読書記録の項目（アイコンは今ある list。本のアイコンを足すのは外枠の共通の変更なので、別の共通の PR で）。読書記録の画面（/reading…）の中でだけ「本棚」を出す（reading-002 で「あとで調べる」を足す）。
+// 外枠のナビに出す読書記録の項目（アイコンは今ある list と search。本のアイコンを足すのは外枠の共通の変更なので、別の共通の PR で）。
+// 読書記録の画面（/reading…）の中でだけ「本棚」と「あとで調べる」（reading-002）を出す。
 import { useRouterState } from "@tanstack/react-router";
 import type { NavItem } from "../../lib/feature.ts";
 import { READING_ROUTE_PATTERNS } from "./paths.ts";
@@ -6,6 +7,12 @@ import { READING_ROUTE_PATTERNS } from "./paths.ts";
 /** 読書記録の画面の中で出す項目。 */
 const READING_NAV_ITEMS: readonly NavItem[] = [
   { id: "reading-shelf", label: "本棚", to: READING_ROUTE_PATTERNS.shelf, icon: "list" },
+  {
+    id: "reading-questions",
+    label: "あとで調べる",
+    to: READING_ROUTE_PATTERNS.questions,
+    icon: "search",
+  },
 ];
 
 /**
