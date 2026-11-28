@@ -7,7 +7,7 @@
 ## Phase 0: 前提
 
 - [ ] T001 reading-001 の pr1・pr2 が `develop` に入ったことを確かめる。DB の変更の PR はほかに開いていないことを確かめる（AD-17）
-- [ ] T002 持ち主から、日本語の Kindle アプリで書き出した HTML を1つ受け取る（リポジトリの外に置く）。形を読んで、research R2・R3 と違う所があれば直す
+- [x] T002 持ち主から、日本語の Kindle アプリで書き出した HTML を1つ受け取る（リポジトリの外に置く）。形を読んで、research R2・R3 と違う所があれば直す
 
 ## Phase 1: 列を足す（PR `feature/reading-002-pr1-research`）
 
