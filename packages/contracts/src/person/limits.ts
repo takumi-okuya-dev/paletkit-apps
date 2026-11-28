@@ -23,11 +23,19 @@ export const PERSON_NOTE_LIMITS = {
   tag: 30,
 } as const;
 
+/** 行に持つ「最近受けた書き足しの ID」の数（新しい順。同じ ID の送り直しを見分ける。DB の CHECK と同じ。research R7）。 */
+export const PERSON_RECENT_APPEND_IDS_MAX = 20;
+
 /** 会った場の欄の上限（字）。 */
 export const PERSON_MEETING_LIMITS = {
   /** 名前（1字以上） */
   name: 100,
+  /** そろえた名前（name_key。NFKC で字が増えうるので広く取る。DB の CHECK と同じ） */
+  nameKey: 400,
 } as const;
+
+/** 会った場の画面に出す、選べる交流会の数の上限（始まりの新しい順。specs/person/002-event-meetings/research.md R3）。 */
+export const PERSON_EVENT_CANDIDATE_MAX = 50;
 
 /**
  * 字の数（コードポイントで数える。絵文字も1字。DB の char_length と同じ）。
