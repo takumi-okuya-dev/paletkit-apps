@@ -6,16 +6,16 @@
 
 ## Phase 0: 前提
 
-- [ ] T001 reading-001 の pr1・pr2 が `develop` に入ったことを確かめる。DB の変更の PR はほかに開いていないことを確かめる（AD-17）
+- [x] T001 reading-001 の pr1・pr2 が `develop` に入ったことを確かめる。DB の変更の PR はほかに開いていないことを確かめる（AD-17）
 - [x] T002 持ち主から、日本語の Kindle アプリで書き出した HTML を1つ受け取る（リポジトリの外に置く）。形を読んで、research R2・R3 と違う所があれば直す
 
 ## Phase 1: 列を足す（PR `feature/reading-002-pr1-research`）
 
-- [ ] T003 [P] 約束：`packages/contracts/src/reading/limits.ts` に `READING_MARKER_LIMITS.learned = 2_000` と `READING_SEARCH_LIMITS.query = 100` を足し、`limits.test.ts` を直す
-- [ ] T004 結合のテストを先に書く：`apps/api/src/modules/reading/schema.test.ts` に、`learned` は null か 1〜2,000字・`learned` と `researched_at` は両方ある（null の組）か両方ない、を足す
-- [ ] T005 `apps/api/src/modules/reading/schema.ts` の `readingMarker` に `learned`（text）・`researchedAt`（timestamptz）と CHECK 2つ・索引 `(owner_account_id, question, researched_at)` を足す
-- [ ] T006 `pnpm db:generate --name reading_research` を流し、できた SQL を読む（列と CHECK と索引を足すだけであること）。`pnpm db:migrate`・`pnpm db:check`
-- [ ] T007 [P] 文書：`docs/apps/reading.md` の表に2つの列を足す
+- [x] T003 [P] 約束：`packages/contracts/src/reading/limits.ts` に `READING_MARKER_LIMITS.learned = 2_000` と `READING_SEARCH_LIMITS.query = 100` を足し、`limits.test.ts` を直す
+- [x] T004 結合のテストを先に書く：`apps/api/src/modules/reading/schema.test.ts` に、`learned` は null か 1〜2,000字・`learned` と `researched_at` は両方ある（null の組）か両方ない、を足す
+- [x] T005 `apps/api/src/modules/reading/schema.ts` の `readingMarker` に `learned`（text）・`researchedAt`（timestamptz）と CHECK 2つ・索引 `(owner_account_id, question, researched_at)` を足す
+- [x] T006 `pnpm db:generate --name reading_research` を流し、できた SQL を読む（列と CHECK と索引を足すだけであること）。`pnpm db:migrate`・`pnpm db:check`
+- [x] T007 [P] 文書：`docs/apps/reading.md` の表に2つの列を足す
 - [ ] T008 `pnpm check` を流し、結果を PR に書く。DB の変更の PR なので、ラベル `run-ci` を付ける
 
 ## Phase 2: 約束（PR `feature/reading-002-pr2-kindle-search`）

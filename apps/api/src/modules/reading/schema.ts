@@ -121,6 +121,10 @@ export const readingMarker = pgTable(
     questionEdited: boolean("question_edited").notNull().default(false),
     /** 重なりを見分ける鍵（そろえた文とページか位置の SHA-256。API が作る。research R3） */
     dedupeKey: char("dedupe_key", { length: 64 }).notNull(),
+    /** 分かったこと（あとで調べた結果。取りこみ直しで変えない。reading-002 の research R6） */
+    learned: text("learned"),
+    /** 調べた時刻（learned を入れたら今、消したら null。learned と組で持つ） */
+    researchedAt: timestamptz("researched_at"),
     /** 消した時刻（消したマーカーは一覧に出さず、取りこみ直しでも戻さない） */
     deletedAt: timestamptz("deleted_at"),
     ...timestamps(),
@@ -134,6 +138,11 @@ export const readingMarker = pgTable(
     unique("reading_marker_book_dedupe_key_unique").on(table.bookId, table.dedupeKey),
     index("reading_marker_book_position_idx").on(table.bookId, table.deletedAt, table.position),
     index("reading_marker_owner_idx").on(table.ownerAccountId),
+    index("reading_marker_owner_question_idx").on(
+      table.ownerAccountId,
+      table.question,
+      table.researchedAt,
+    ),
     check("reading_marker_source_check", sql`${table.source} in ('goodnotes', 'kindle', 'paste')`),
     check("reading_marker_chapter_check", sql`char_length(${table.chapter}) between 1 and 200`),
     check("reading_marker_page_check", sql`${table.page} >= 1`),
@@ -145,5 +154,10 @@ export const readingMarker = pgTable(
       sql`${table.text} <> '' or ${table.comment} is not null`,
     ),
     check("reading_marker_dedupe_key_check", sql`${table.dedupeKey} ~ '^[0-9a-f]{64}$'`),
+    check("reading_marker_learned_check", sql`char_length(${table.learned}) between 1 and 2000`),
+    check(
+      "reading_marker_researched_check",
+      sql`(${table.learned} is null) = (${table.researchedAt} is null)`,
+    ),
   ],
 );
