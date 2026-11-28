@@ -48,7 +48,7 @@ export {
   MarkerUpdateInput,
 } from "./marker.ts";
 export { CatalogItem, CatalogResult, CatalogSearchInput } from "./catalog.ts";
-export { escapeLike, findMatches, normalizeForSearch } from "./search.ts";
+export { findMatches, normalizeForSearch } from "./search.ts";
 export type { SearchMatch } from "./search.ts";
 export {
   RESEARCH_TARGETS,
@@ -58,3 +58,12 @@ export {
   researchUrl,
 } from "./research-prompt.ts";
 export type { ResearchInput, ResearchTarget } from "./research-prompt.ts";
+export {
+  READING_SEARCH_FIELDS,
+  SearchBookResult,
+  SearchHit,
+  SearchInput,
+  SearchResult,
+} from "./search-result.ts";
+export type { ReadingSearchField } from "./search-result.ts";
+export { QuestionItem, QuestionList } from "./question.ts";

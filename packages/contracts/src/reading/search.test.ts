@@ -1,6 +1,6 @@
 // 探すときのそろえ方と当たった所：全角と半角・大文字と小文字・ひらがなとカタカナ・絵文字で位置がずれない・LIKE の逃がし。
 import { describe, expect, it } from "vitest";
-import { escapeLike, findMatches, normalizeForSearch } from "./index.ts";
+import { findMatches, normalizeForSearch } from "./index.ts";
 
 /**
  * 当たった所の文字。
@@ -28,9 +28,5 @@ describe("探すときのそろえ方", () => {
 
   it("空の言葉は当たらない", () => {
     expect(findMatches("文", "  ")).toEqual([]);
-  });
-
-  it("LIKE の印を逃がす", () => {
-    expect(escapeLike("100%_a\\b")).toBe("100\\%\\_a\\\\b");
   });
 });

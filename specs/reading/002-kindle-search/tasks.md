@@ -20,9 +20,9 @@
 
 ## Phase 2: 約束（PR `feature/reading-002-pr2-kindle-search`）
 
-- [X] T009 [P] `packages/contracts/src/reading/search.ts` と `search.test.ts`：`normalizeForSearch`（NFKC → カタカナをひらがなに → 小文字）・`findMatches(original, query)`（もとの文の中の位置。全角・かな・絵文字でずれない）・`escapeLike`（`%`・`_`・`\`）
+- [X] T009 [P] `packages/contracts/src/reading/search.ts` と `search.test.ts`：`normalizeForSearch`（NFKC → カタカナをひらがなに → 小文字）・`findMatches(original, query)`（もとの文の中の位置。全角・かな・絵文字でずれない）
 - [X] T010 [P] `packages/contracts/src/reading/research-prompt.ts` と `research-prompt.test.ts`：`buildResearchPrompt({ title, chapter, text, comment, want })`・`RESEARCH_TARGETS`（chatgpt・claude・google の URL の頭と画面の言葉）・`researchUrl(target, prompt)`（2,000字をこえたら null＝コピーに切りかえる）
-- [ ] T011 [P] 約束：`question.ts`・`search-result.ts`（`SearchInput`・`SearchResult`・`QuestionList`）と、`marker.ts` の `Marker` に `learned`・`researchedAt`、`MarkerUpdateInput` に `learned` を足す（*.test.ts つき）
+- [x] T011 [P] 約束：`question.ts`・`search-result.ts`（`SearchInput`・`SearchResult`・`QuestionList`）と、`marker.ts` の `Marker` に `learned`・`researchedAt`、`MarkerUpdateInput` に `learned` を足す（*.test.ts つき）
 
 ## Phase 3: User Story 1 - Kindle の書き出しを取りこむ (Priority: P1) 🎯 MVP
 
@@ -34,15 +34,15 @@
 
 ## Phase 4: User Story 2 - すべての本をまたいで探す (Priority: P1)
 
-- [ ] T017 [P] [US2] 窓口のテストを先に書く：`routes.test.ts`「探す」（かな・全角・大文字・記号・本ごと・1冊20件と全体100件・ほかの人の記録に当たらない・消したマーカーに当たらない・空は 400）
-- [ ] T018 [US2] `apps/api/src/modules/reading/search.ts`（R5：本人の行から `lower()` の `LIKE … ESCAPE` で候補を取り、`findMatches` で確かめ直す）と、`routes.ts` に `POST /search`
+- [x] T017 [P] [US2] 窓口のテストを先に書く：`routes.test.ts`「探す」（かな・全角・大文字・記号・本ごと・1冊20件と全体100件・ほかの人の記録に当たらない・消したマーカーに当たらない・空は 400）
+- [x] T018 [US2] `apps/api/src/modules/reading/search.ts`（R5：本人の本と消していないマーカーを読み、`findMatches` で当たりを確かめる）と、`routes.ts` に `POST /search`
 - [ ] T019 [P] [US2] 画面のテストを先に書く：`ShelfPage.test.tsx`（探す欄・結果が本ごと・当たった所・押すと `/reading/books/$bookId#marker-<id>`・URL に言葉が出ない）
 - [ ] T020 [US2] 画面：`SearchResults.tsx` と、`ShelfPage.tsx` の上に探す欄（見本の1）。`BookPage.tsx` は道のハッシュ `#marker-<id>` のマーカーへ移る
 
 ## Phase 5: User Story 3 - あとで調べる (Priority: P2)
 
-- [ ] T021 [P] [US3] 窓口のテストを先に書く：`routes.test.ts`「あとで調べる」（`GET /questions` の並び・`learned` を入れると `researchedAt`・空で両方消える・取りこみ直しで消えない・まとめるとまとめ先が空なら元の値・ほかの人のマーカーは 404）
-- [ ] T022 [US3] `routes.ts` に `GET /questions`。`repository.ts` の `updateMarker` に `learned`、`mergeBooks` の ON CONFLICT に `learned`・`researched_at`（まとめ先が空なら元）を足す
+- [x] T021 [P] [US3] 窓口のテストを先に書く：`routes.test.ts`「あとで調べる」（`GET /questions` の並び・`learned` を入れると `researchedAt`・空で両方消える・取りこみ直しで消えない・まとめるとまとめ先が空なら元の値・ほかの人のマーカーは 404）
+- [x] T022 [US3] `routes.ts` に `GET /questions`。`repository.ts` の `updateMarker` に `learned`、`mergeBooks` の ON CONFLICT に `learned`・`researched_at`（まとめ先が空なら元）を足す
 - [ ] T023 [P] [US3] 画面のテストを先に書く：`QuestionsPage.test.tsx`（並び・調べる先の選び方を端末に覚える〈localStorage が使えなくても動く〉・「調べる」のリンクの URL と新しいタブ・長いときはコピー・URL に入る知らせ・分かったことを書いて「調べた」・閉じた「調べ終えたもの」）
 - [ ] T024 [US3] 画面：`QuestionsPage.tsx`（見本の5）と道 `/reading/questions`・`nav-items.ts` に「あとで調べる」（アイコン `search`）。`BookPage.tsx` のマーカーに分かったことを出す
 
@@ -52,7 +52,7 @@
 
 ## Phase 7: 仕上げ
 
-- [ ] T026 [P] ログのテスト：`logging.test.ts` に、探す言葉と分かったことを足す
+- [x] T026 [P] ログのテスト：`logging.test.ts` に、探す言葉と分かったことを足す
 - [ ] T027 [P] E2E：`e2e/tests/reading.spec.ts` に、Kindle の見本の HTML を取りこむ・探す・あとで調べるの流れと axe を足す
 - [ ] T028 [P] 文書：`docs/apps/reading.md` に窓口・画面・Kindle の読み方・調べる先を足す
 - [ ] T029 `pnpm check` を流し、結果を PR に書く

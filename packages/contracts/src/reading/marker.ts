@@ -1,4 +1,4 @@
-// 読書記録のマーカーの窓口の入出力の形（specs/reading/001-bookshelf-import/contracts/reading.md）。
+// 読書記録のマーカーの窓口の入出力の形（specs/reading/001-bookshelf-import・002-kindle-search の contracts/reading.md）。
 // 取りこみは束ごとに1〜500件。鍵は API が作り直すので、入力に鍵は持たない（research R3）。本の形（Book）もここに置く（マーカーを含むため）。
 import { z } from "zod";
 import { BookSummary } from "./book.ts";
@@ -21,6 +21,16 @@ const Comment = z
   .trim()
   .refine((value) => countChars(value) <= READING_MARKER_LIMITS.comment, {
     error: `コメントは${READING_MARKER_LIMITS.comment}字までにしてください。`,
+  })
+  .transform((value) => (value === "" ? null : value))
+  .nullish();
+
+/** 分かったこと（任意。空なら持たない。reading-002 の research R6）。 */
+const Learned = z
+  .string()
+  .trim()
+  .refine((value) => countChars(value) <= READING_MARKER_LIMITS.learned, {
+    error: `分かったことは${READING_MARKER_LIMITS.learned}字までにしてください。`,
   })
   .transform((value) => (value === "" ? null : value))
   .nullish();
@@ -89,6 +99,8 @@ export const MarkerUpdateInput = z.strictObject({
   question: z.boolean().optional(),
   /** 章の名前（null で消す） */
   chapter: Chapter,
+  /** 分かったこと（入れると調べた時刻が今になる。null か空で、両方消す） */
+  learned: Learned,
 });
 
 /** マーカーを直す入力の型。 */
@@ -114,6 +126,10 @@ export const Marker = z.object({
   comment: z.string().nullable(),
   /** あとで調べるの印 */
   question: z.boolean(),
+  /** 分かったこと */
+  learned: z.string().nullable(),
+  /** 調べた時刻（ISO 8601） */
+  researchedAt: z.string().nullable(),
 });
 
 /** マーカーの型。 */

@@ -66,12 +66,3 @@ export function findMatches(original: string, query: string): SearchMatch[] {
   }
   return matches;
 }
-
-/**
- * LIKE の印（%・_・\）を逃がす（ESCAPE '\' と一緒に使う）。
- * @param value 文
- * @returns 逃がした文
- */
-export function escapeLike(value: string): string {
-  return value.replace(/[\\%_]/gu, (char) => `\\${char}`);
-}
