@@ -1,33 +1,47 @@
 // 本の画面（/reading/books/$bookId。US5・US6・FR-021〜FR-023・FR-006・FR-008・FR-009。見本の4）。
 // 上に分かりたいこと。マーカーとコメントを章ごとに、本の中の順（ページか位置）に並べる。コメントを直す・? の印を付け外す・マーカーを消す。
-// 下の「本の設定」で、状態・読む場所を変える・ほかの本にまとめる・本を消す。説明の材料・書き出しは reading-003 以降。
+// 下の「本の設定」で、状態・読む場所を変える・ほかの本にまとめる・本を消す。説明の材料・書き出しは reading-004 以降。
+// 上に「マーカーのある章」と章ごとの数（押すとその章へ。reading-002 の US4）。マーカーに分かったことを出す（US3）。
+// 道のハッシュ #marker-<id>（探した結果から来たとき）があれば、そのマーカーへ移る（US2）。
+// 上に「買う所」：買ったかどうか（なし・買う予定・買った）と、買う所のリンク1本（reading-003 の US4・research R6）。
+// リンクは利用者が貼った https:// の URL を、書きかえずに新しいタブで開く（PaletKit の ID は足さない。PRD FR-R45）。
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, getRouteApi, useNavigate } from "@tanstack/react-router";
 import {
   READING_BOOK_STATUSES,
   READING_BOOK_STATUS_LABELS,
+  READING_PURCHASE_STATUSES,
+  READING_PURCHASE_STATUS_LABELS,
+  PurchaseUrlInput,
   READING_SOURCES,
   READING_SOURCE_LABELS,
   isQuestionComment,
 } from "@workspace/contracts/reading";
-import type { Book, Marker, ReadingBookStatus, ReadingSource } from "@workspace/contracts/reading";
+import type {
+  Book,
+  Marker,
+  ReadingBookStatus,
+  ReadingPurchaseStatus,
+  ReadingSource,
+} from "@workspace/contracts/reading";
 import { Badge } from "@workspace/ui/components/badge";
-import { Button } from "@workspace/ui/components/button";
+import { Button, buttonVariants } from "@workspace/ui/components/button";
 import { ButtonRow } from "@workspace/ui/components/button-row";
 import { ChoiceChips } from "@workspace/ui/components/choice-chips";
 import { ConfirmDialog } from "@workspace/ui/components/confirm-dialog";
 import { Disclosure } from "@workspace/ui/components/disclosure";
 import { Field, useFieldControl } from "@workspace/ui/components/field";
-import { inputClassName } from "@workspace/ui/components/input";
+import { Input, inputClassName } from "@workspace/ui/components/input";
 import { ResponseMessage } from "@workspace/ui/components/response-message";
 import { Textarea } from "@workspace/ui/components/textarea";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type * as React from "react";
 import { errorMessage } from "../../lib/api.ts";
 import { Page } from "../../lib/page.tsx";
 import { SessionGate } from "../account/index.ts";
 import { Cover } from "./Cover.tsx";
 import { deleteBook, deleteMarker, mergeBook, updateBook, updateMarker } from "./api.ts";
+import { clearStartedReading, peekStartedReading } from "./import-session.ts";
 import { READING_QUERY_KEYS, useBook, useBooks } from "./queries.ts";
 import { LoadError, Loading } from "./states.tsx";
 
@@ -52,6 +66,25 @@ export function groupByChapter(markers: readonly Marker[]): ChapterGroup[] {
     else groups.push({ name: marker.chapter, markers: [marker] });
   }
   return groups;
+}
+
+/** 章ごとのマーカーの数。 */
+type ChapterCount = {
+  /** 章の名前（なしは null） */
+  name: string | null;
+  /** マーカーの数 */
+  count: number;
+};
+
+/**
+ * 章ごとのマーカーの数（章が最初に出てきた順。同じ章が離れて出てきても、1つに数える）。
+ * @param markers マーカー（本の中の順）
+ * @returns 章ごとの数
+ */
+export function chapterCounts(markers: readonly Marker[]): ChapterCount[] {
+  const counts = new Map<string | null, number>();
+  for (const marker of markers) counts.set(marker.chapter, (counts.get(marker.chapter) ?? 0) + 1);
+  return [...counts.entries()].map(([name, count]) => ({ name, count }));
 }
 
 /**
@@ -137,7 +170,11 @@ function MarkerItem({ marker }: { marker: Marker }) {
         ? `位置 ${marker.location}`
         : null;
   return (
-    <li className="flex flex-col gap-x3s border-t border-border py-xs first:border-t-0">
+    <li
+      id={`marker-${marker.id}`}
+      tabIndex={-1}
+      className="flex scroll-mt-xl flex-col gap-x3s border-t border-border py-xs first:border-t-0"
+    >
       {marker.text !== "" ? (
         <blockquote className="rounded-sm bg-surface-sunken px-xs py-xxs text-m break-words">
           {marker.text}
@@ -173,6 +210,12 @@ function MarkerItem({ marker }: { marker: Marker }) {
             </p>
           ) : marker.question ? (
             <Badge>あとで調べる</Badge>
+          ) : null}
+          {marker.learned ? (
+            <p className="rounded-sm border-l-2 border-primary pl-xxs text-m break-words">
+              <span className="text-text-sub">分かったこと：</span>
+              {marker.learned}
+            </p>
           ) : null}
           <div className="flex flex-wrap gap-xxs">
             <Button
@@ -475,6 +518,150 @@ function Want({ book }: { book: Book }) {
 }
 
 /**
+ * 買う所のリンクの開く先（ドメイン）。読めなければ null。
+ * @param url 買う所のリンク
+ * @returns ドメイン
+ */
+export function hostOf(url: string): string | null {
+  return URL.canParse(url) ? new URL(url).hostname : null;
+}
+
+/**
+ * 買う所（買ったかどうか・リンクを開く・リンクを貼る）。
+ * @param props 本（book）
+ * @param props.book 本
+ * @returns 要素
+ */
+function Purchase({ book }: { book: Book }) {
+  const queryClient = useQueryClient();
+  const [editing, setEditing] = useState(false);
+  const [url, setUrl] = useState(book.purchaseUrl ?? "");
+  const [error, setError] = useState<string>();
+  const [statusError, setStatusError] = useState<string>();
+  // 選んだ値はすぐ見せる（保存と読み直しが終わるまで、本の値は前のまま）
+  const [chosen, setChosen] = useState<ReadingPurchaseStatus>();
+  const [pending, setPending] = useState(false);
+  const host = book.purchaseUrl ? hostOf(book.purchaseUrl) : null;
+
+  /**
+   * 買ったかどうかを変える。
+   * @param purchaseStatus 買ったかどうか
+   */
+  const changeStatus = async (purchaseStatus: ReadingPurchaseStatus) => {
+    // 保存の途中で別の値を押しても送らない（2つの保存が入れ違って、前の値で終わらないように）
+    if (pending) return;
+    setChosen(purchaseStatus);
+    setPending(true);
+    setStatusError(undefined);
+    try {
+      await updateBook(book.id, { purchaseStatus });
+      await refresh(queryClient);
+    } catch (caught) {
+      setStatusError(`保存できませんでした。${errorMessage(caught)}`);
+    } finally {
+      setChosen(undefined);
+      setPending(false);
+    }
+  };
+
+  /**
+   * リンクを保存する（空なら消す）。
+   * @param event 送る出来事
+   */
+  const submit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (pending) return;
+    const parsed = PurchaseUrlInput.safeParse(url);
+    if (!parsed.success) {
+      setError(parsed.error.issues[0]?.message);
+      return;
+    }
+    setPending(true);
+    setError(undefined);
+    try {
+      await updateBook(book.id, { purchaseUrl: parsed.data ?? null });
+      await refresh(queryClient);
+      setEditing(false);
+    } catch (caught) {
+      setError(`保存できませんでした。${errorMessage(caught)}`);
+    } finally {
+      setPending(false);
+    }
+  };
+
+  return (
+    <section aria-labelledby="reading-purchase" className="flex max-w-form flex-col gap-xxs">
+      <h2 id="reading-purchase" className="text-m font-bold">
+        買う所
+      </h2>
+      <ChoiceChips
+        label="買ったか"
+        labelHidden
+        options={READING_PURCHASE_STATUSES.map((status) => ({
+          value: status,
+          label: READING_PURCHASE_STATUS_LABELS[status],
+        }))}
+        value={chosen ?? book.purchaseStatus}
+        error={statusError}
+        onValueChange={(status: ReadingPurchaseStatus) => void changeStatus(status)}
+      />
+      {editing ? (
+        <form noValidate onSubmit={(event) => void submit(event)} className="flex flex-col gap-xxs">
+          <Field
+            label="買う所のリンク"
+            description="本屋や出版社のページの URL（https:// で始まるもの）を貼ります。PaletKit はリンクを書きかえません。空にして保存すると消えます。"
+            error={error}
+          >
+            <Input
+              type="url"
+              inputMode="url"
+              autoComplete="off"
+              value={url}
+              onChange={(event) => setUrl(event.target.value)}
+            />
+          </Field>
+          <ButtonRow>
+            <Button onClick={() => setEditing(false)} disabled={pending}>
+              やめる
+            </Button>
+            <Button type="submit" variant="primary" disabled={pending}>
+              保存
+            </Button>
+          </ButtonRow>
+        </form>
+      ) : (
+        <div className="flex flex-wrap items-center gap-xxs">
+          {book.purchaseUrl ? (
+            <a
+              href={book.purchaseUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={buttonVariants({ size: "small" })}
+            >
+              {book.purchaseStatus === "bought" ? "買った所を開く" : "買う所を開く"}
+              {host ? `（${host}）` : ""}
+              <span className="sr-only">（新しいタブで開きます）</span>
+            </a>
+          ) : null}
+          <Button
+            size="small"
+            variant="text"
+            onClick={() => {
+              // 開くたびに今のリンクから始める
+              setUrl(book.purchaseUrl ?? "");
+              setError(undefined);
+              setEditing(true);
+            }}
+          >
+            {book.purchaseUrl ? "リンクを直す" : "リンクを貼る"}
+          </Button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/**
  * 本の中身（読めたとき）。
  * @param props 本（book）
  * @param props.book 本
@@ -482,15 +669,67 @@ function Want({ book }: { book: Book }) {
  */
 function BookBody({ book }: { book: Book }) {
   const groups = groupByChapter(book.markers);
+  const chapters = chapterCounts(book.markers);
+  const headings = useRef(new Map<number, HTMLHeadingElement>());
+  // 取りこみで「これから読む」「気になる」から読んでいる途中に変えたら、1回だけ知らせる（reading-003 の research R4）
+  const [startedReading] = useState(() => peekStartedReading(book.id));
+  useEffect(() => {
+    clearStartedReading();
+  }, []);
+
+  // 道のハッシュ #marker-<id> のマーカーへ移る（本を読みこんだあとに1回だけ。見つからなければ何もしない）
+  useEffect(() => {
+    const hash = window.location.hash.slice(1);
+    if (!hash.startsWith("marker-")) return;
+    const target = document.getElementById(hash);
+    if (!target) return;
+    target.scrollIntoView({ block: "start" });
+    target.focus({ preventScroll: true });
+  }, []);
+
+  /**
+   * 章の最初のまとまりへ移る。
+   * @param name 章の名前（なしは null）
+   */
+  const jumpTo = (name: string | null) => {
+    const index = groups.findIndex((group) => group.name === name);
+    const heading = headings.current.get(index);
+    if (!heading) return;
+    heading.scrollIntoView({ block: "start" });
+    heading.focus({ preventScroll: true });
+  };
+
   return (
     <Page title={book.title} lead={book.author ?? undefined}>
+      {startedReading ? (
+        <ResponseMessage tone="success">
+          マーカーを取りこんだので、状態を「読んでいる途中」にしました。
+        </ResponseMessage>
+      ) : null}
       <div className="flex items-start gap-xs">
         <Cover title={book.title} coverUrl={book.coverUrl} />
         <Want book={book} />
       </div>
+      <Purchase book={book} />
+      {chapters.length > 1 ? (
+        <Disclosure summary={`マーカーのある章（${chapters.length}）`}>
+          <ul className="flex flex-col gap-x3s">
+            {chapters.map((chapter) => (
+              <li key={chapter.name ?? "__none__"} className="flex justify-between gap-xxs text-m">
+                <Button variant="text" size="small" onClick={() => jumpTo(chapter.name)}>
+                  {chapter.name ?? "章なし"}
+                </Button>
+                <span className="text-text-sub tabular-nums">{chapter.count}</span>
+              </li>
+            ))}
+          </ul>
+        </Disclosure>
+      ) : null}
       {book.markers.length === 0 ? (
         <div className="flex flex-col gap-xxs">
-          <p className="text-m text-text-sub">まだマーカーがありません。</p>
+          <p className="text-m text-text-sub">
+            まだマーカーがありません。読み始めたら取りこめます。
+          </p>
           <ButtonRow>
             <Link to="/reading/import" className="text-m text-text-link underline">
               取りこむ
@@ -504,7 +743,14 @@ function BookBody({ book }: { book: Book }) {
             aria-label={group.name ?? "章なし"}
             className="flex flex-col"
           >
-            <h2 className="flex justify-between gap-xxs border-b border-border pb-x3s text-m font-bold">
+            <h2
+              ref={(element) => {
+                if (element) headings.current.set(index, element);
+                else headings.current.delete(index);
+              }}
+              tabIndex={-1}
+              className="flex scroll-mt-xl justify-between gap-xxs border-b border-border pb-x3s text-m font-bold outline-none"
+            >
               <span className="break-words">{group.name ?? "章なし"}</span>
               <span className="font-normal text-text-sub tabular-nums">{group.markers.length}</span>
             </h2>

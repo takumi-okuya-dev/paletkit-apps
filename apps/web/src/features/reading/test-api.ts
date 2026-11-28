@@ -26,6 +26,7 @@ export const SUMMARY: BookSummary = {
   author: "架空 太郎",
   coverUrl: null,
   status: "reading",
+  purchaseStatus: "none",
   sources: ["goodnotes"],
   markerCount: 2,
   lastImportedAt: "2026-11-26T10:00:00.000Z",
@@ -37,6 +38,7 @@ export const BOOK: Book = {
   isbn: null,
   want: "仕組みを説明できるようになる",
   catalogSource: "manual",
+  purchaseUrl: null,
   markers: [
     {
       id: "0193a1b2-0000-7000-8000-000000000401",
@@ -48,6 +50,8 @@ export const BOOK: Book = {
       text: "見本のマーカーの文 A",
       comment: "見本のコメント",
       question: false,
+      learned: null,
+      researchedAt: null,
     },
     {
       id: "0193a1b2-0000-7000-8000-000000000402",
@@ -59,6 +63,8 @@ export const BOOK: Book = {
       text: "見本のマーカーの文 B",
       comment: null,
       question: false,
+      learned: null,
+      researchedAt: null,
     },
   ],
 };

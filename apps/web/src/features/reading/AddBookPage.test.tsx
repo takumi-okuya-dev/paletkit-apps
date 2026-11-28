@@ -1,5 +1,5 @@
 // 本を足す画面：書名で探して候補を選ぶと欄に入る・探せないときは手で書ける・出どころの表示・足す本文（書誌の出どころ・ISBN）。
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderWithRouter } from "../../lib/testing.tsx";
@@ -82,6 +82,29 @@ describe("本を足す画面", () => {
         title: "技術書典の見本",
         catalogSource: "manual",
       });
+    });
+  });
+
+  it("状態は最初は読んでいる途中。「気になる」を選んで足すと、その状態で送る（reading-003）", async () => {
+    const sent = stubReadingApi((request) =>
+      request.method === "POST" && request.path === "/api/v1/reading/books"
+        ? Response.json({ ...BOOK, status: "interested" }, { status: 201 })
+        : undefined,
+    );
+    const user = userEvent.setup();
+    renderWithRouter(<AddBookPage />);
+    const group = await screen.findByRole("radiogroup", { name: "状態" });
+    expect(within(group).getByRole("radio", { name: "読んでいる途中" })).toBeChecked();
+    expect(within(group).getAllByRole("radio")).toHaveLength(5);
+    await user.click(within(group).getByRole("radio", { name: "気になる" }));
+    await user.type(screen.getByRole("textbox", { name: /書名/ }), "気になる見本の本");
+    await user.click(screen.getByRole("button", { name: "本棚に足す" }));
+    await waitFor(() => {
+      expect(
+        sent.find(
+          (request) => request.method === "POST" && request.path === "/api/v1/reading/books",
+        )?.body,
+      ).toMatchObject({ title: "気になる見本の本", status: "interested" });
     });
   });
 
