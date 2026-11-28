@@ -29,13 +29,33 @@ import { LoadError, Loading } from "./states.tsx";
 const NEW_BOOK = "__new__";
 
 /**
- * ファイルの名前にいちばん近い本（書名の言葉がファイルの名前に多く入っている本。なければ最初の読んでいる本）。
+ * 書名の言葉をそろえる（NFKC・小文字・空白をつめる）。
+ * @param value 書名
+ * @returns そろえた書名
+ */
+function normalizeTitle(value: string): string {
+  return value.normalize("NFKC").toLowerCase().replace(/\s+/gu, "");
+}
+
+/**
+ * 読み取った中身にいちばん近い本。
+ * 書き出しに書名があれば（Kindle）、書名が同じ本を選び、なければ null（新しく登録する）。
+ * 書名がなければ（GoodNotes・貼り付け）、書名の言葉がファイルの名前に多く入っている本、なければ最初の読んでいる本。
  * @param books 本棚の本
  * @param fileName ファイルの名前
- * @returns 本の ID（本がなければ null）
+ * @param bookTitle 書き出しに入っていた書名
+ * @returns 本の ID（本がないか、書名が同じ本がなければ null）
  */
-export function guessBook(books: readonly BookSummary[], fileName: string | null): string | null {
+export function guessBook(
+  books: readonly BookSummary[],
+  fileName: string | null,
+  bookTitle: string | null = null,
+): string | null {
   if (books.length === 0) return null;
+  if (bookTitle !== null) {
+    const title = normalizeTitle(bookTitle);
+    return books.find((book) => normalizeTitle(book.title) === title)?.id ?? null;
+  }
   const name = (fileName ?? "").normalize("NFKC").toLowerCase();
   let best: { id: string; score: number } | undefined;
   for (const book of books) {
@@ -102,7 +122,7 @@ function Confirm({ draft }: { draft: ImportDraft }) {
   const books = useBooks();
   const [markers, setMarkers] = useState<ImportedMarker[]>(draft.markers);
   const [bookId, setBookId] = useState<string | null>(draft.bookId);
-  const [newTitle, setNewTitle] = useState("");
+  const [newTitle, setNewTitle] = useState(draft.bookTitle ?? "");
   const [existingKeys, setExistingKeys] = useState<Set<string>>();
   const [newCount, setNewCount] = useState<number>();
   const [sending, setSending] = useState<{ done: number; total: number }>();
@@ -112,8 +132,8 @@ function Confirm({ draft }: { draft: ImportDraft }) {
   // 本棚を読み終えたら、ファイルの名前に近い本を選んでおく（まだ選んでいなければ）
   useEffect(() => {
     if (bookId === null && books.data)
-      setBookId(guessBook(books.data.items, draft.fileName) ?? NEW_BOOK);
-  }, [books.data, bookId, draft.fileName]);
+      setBookId(guessBook(books.data.items, draft.fileName, draft.bookTitle) ?? NEW_BOOK);
+  }, [books.data, bookId, draft.fileName, draft.bookTitle]);
 
   // 選んだ本の鍵を読み、新しいマーカーの数を数える（research R7）
   useEffect(() => {
@@ -295,6 +315,12 @@ function Confirm({ draft }: { draft: ImportDraft }) {
         {draft.skippedCount > 0 ? (
           <ResponseMessage tone="info">
             文が長すぎるマーカー（{draft.skippedCount}件）は入れません。
+          </ResponseMessage>
+        ) : null}
+        {draft.truncatedCount > 0 ? (
+          <ResponseMessage tone="info">
+            「…」で終わるマーカーが{draft.truncatedCount}
+            件あります。出版社の決めた上限で、文が途中で切れたかもしれません。
           </ResponseMessage>
         ) : null}
         {draft.skippedLines.length > 0 ? (

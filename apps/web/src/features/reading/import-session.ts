@@ -9,14 +9,18 @@ export type ImportDraft = {
   source: ReadingMarkerSource;
   /** 読み取ったファイルの名前（貼り付けは null。入れる本の候補を出すのに使う） */
   fileName: string | null;
+  /** 書き出しに入っていた書名（Kindle の書き出しだけ。入れる本の候補と、新しく登録するときの書名に使う） */
+  bookTitle: string | null;
   /** 読み取ったマーカー */
   markers: ImportedMarker[];
   /** 入れる本（先に選んであれば） */
   bookId: string | null;
   /** 上限をこえて読まなかった行（貼り付けだけ） */
   skippedLines: number[];
-  /** 文が長すぎて入れないマーカーの数（PDF だけ） */
+  /** 文が長すぎて入れないマーカーの数（ファイルだけ） */
   skippedCount: number;
+  /** 「…」で終わるマーカーの数（出版社の上限で切れたかもしれないもの。Kindle の書き出しだけ。reading-002 の research R4） */
+  truncatedCount: number;
 };
 
 let draft: ImportDraft | undefined;

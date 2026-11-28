@@ -7,6 +7,7 @@ import { renderWithRouter } from "../../lib/testing.tsx";
 import { ImportPage } from "./ImportPage.tsx";
 import { clearImportDraft, getImportDraft } from "./import-session.ts";
 import { stubReadingApi } from "./test-api.ts";
+import kindleJa from "./import/__fixtures__/kindle-ja.html?raw";
 import type { GoodNotesResult } from "./import/pdf.ts";
 
 /** 読み取りの設定（差しかえる関数が受け取るもの）。 */
@@ -72,6 +73,37 @@ describe("取りこむ画面", () => {
     expect(
       await screen.findByText(/マーカーもテキストボックスも見つかりませんでした.*貼り付け/),
     ).toBeVisible();
+    expect(getImportDraft()).toBeUndefined();
+  });
+
+  it("Kindle の書き出しの HTML を選ぶと、端末の中で読み、書名と一緒に置く（pdf.js は読まない）", async () => {
+    const sent = stubReadingApi(() => undefined);
+    const user = userEvent.setup();
+    renderWithRouter(<ImportPage />);
+    const file = new File([kindleJa], "見本 - Notebook.html", { type: "text/html" });
+    await user.upload(await screen.findByLabelText("ファイルを選ぶ"), file);
+    await waitFor(() => expect(getImportDraft()?.markers).toHaveLength(3));
+    expect(getImportDraft()).toMatchObject({ source: "kindle", fileName: "見本 - Notebook.html" });
+    expect(getImportDraft()?.bookTitle).toBeTruthy();
+    expect(readGoodNotesPdf).not.toHaveBeenCalled();
+    expect(sent).toEqual([]);
+  });
+
+  it("種類の印が空でも名前で見分け、Kindle でない HTML・読めない種類は理由を出す", async () => {
+    stubReadingApi(() => undefined);
+    const user = userEvent.setup({ applyAccept: false });
+    renderWithRouter(<ImportPage />);
+    await user.upload(
+      await screen.findByLabelText("ファイルを選ぶ"),
+      new File(["<p>見本</p>"], "見本.html", { type: "" }),
+    );
+    expect(await screen.findByText(/Kindle の書き出しのファイルではありません/)).toBeVisible();
+    // 読み取りの間はボタンが入れ替わるので、選ぶ欄を探し直す
+    await user.upload(
+      await screen.findByLabelText("ファイルを選ぶ"),
+      new File(["見本"], "見本.txt", { type: "text/plain" }),
+    );
+    expect(await screen.findByText(/このファイルは読めません/)).toBeVisible();
     expect(getImportDraft()).toBeUndefined();
   });
 

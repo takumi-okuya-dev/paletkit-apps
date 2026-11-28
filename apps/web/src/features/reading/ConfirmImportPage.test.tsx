@@ -35,10 +35,12 @@ beforeEach(() => {
   setImportDraft({
     source: "goodnotes",
     fileName: "見本のネットワーク入門.pdf",
+    bookTitle: null,
     markers: MARKERS,
     bookId: null,
     skippedLines: [],
     skippedCount: 0,
+    truncatedCount: 0,
   });
 });
 
@@ -125,6 +127,32 @@ describe("確かめてから入れる画面", () => {
     });
   });
 
+  it("Kindle の書き出し：書名が同じ本がなければ、書名を入れた「新しく登録する」を選び、切れたかもしれない数を出す", async () => {
+    setImportDraft({
+      source: "kindle",
+      fileName: "見本の Kindle の本 - Notebook.html",
+      bookTitle: "見本の Kindle の本",
+      markers: MARKERS,
+      bookId: null,
+      skippedLines: [],
+      skippedCount: 0,
+      truncatedCount: 2,
+    });
+    const sent = await stub();
+    const user = userEvent.setup();
+    renderWithRouter(<ConfirmImportPage />);
+    expect(await screen.findByRole("combobox", { name: "本" })).toHaveValue("__new__");
+    expect(screen.getByRole("textbox", { name: /新しく登録する本の書名/ })).toHaveValue(
+      "見本の Kindle の本",
+    );
+    expect(screen.getByText(/「…」で終わるマーカーが2件あります/)).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "入れる" }));
+    await waitFor(() => expect(getImportDraft()).toBeUndefined());
+    expect(sent.find((request) => request.path.endsWith("/markers/import"))?.body).toMatchObject({
+      source: "kindle",
+    });
+  });
+
   it("読み取った中身がなければ、取りこみの画面への案内を出す", async () => {
     clearImportDraft();
     await stub();
@@ -143,5 +171,14 @@ describe("確かめてから入れる画面", () => {
     expect(guessBook(books, "ネットワーク入門_書きこみ.pdf")).toBe("b");
     expect(guessBook(books, "関係ない.pdf")).toBe("b");
     expect(guessBook([], "x.pdf")).toBeNull();
+  });
+
+  it("書き出しに書名があれば、書名が同じ本だけを選ぶ（空白・全角半角・大文字の違いは見ない）", () => {
+    const books = [
+      { ...SUMMARY, id: "a", title: "実践 AI の見本" },
+      { ...SUMMARY, id: "b", title: "ネットワーク入門の見本" },
+    ];
+    expect(guessBook(books, "x.html", "実践ＡＩの見本")).toBe("a");
+    expect(guessBook(books, "ネットワーク入門の見本.html", "関係ない本")).toBeNull();
   });
 });
