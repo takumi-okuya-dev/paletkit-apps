@@ -86,6 +86,8 @@ export const MarkerImportResult = z.object({
   updated: z.number().int(),
   /** 変わらなかった数（前に入っていた・消したもの） */
   unchanged: z.number().int(),
+  /** この束で、本の状態を「これから読む」「気になる」から読んでいる途中に変えたか（reading-003 の research R4） */
+  startedReading: z.boolean(),
 });
 
 /** 取りこみの束の結果の型。 */
@@ -143,6 +145,8 @@ export const Book = BookSummary.extend({
   want: z.string().nullable(),
   /** 書誌の出どころ */
   catalogSource: z.string(),
+  /** 買う所のリンク（利用者が貼った https:// の URL。reading-003） */
+  purchaseUrl: z.string().nullable(),
   /** マーカー */
   markers: z.array(Marker),
 });

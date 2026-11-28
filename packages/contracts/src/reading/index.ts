@@ -38,6 +38,7 @@ export {
   BookUpdateInput,
   CoverUrlInput,
   IsbnInput,
+  PurchaseUrlInput,
   SourcesInput,
 } from "./book.ts";
 export {

@@ -1,16 +1,22 @@
-// 本棚の画面（/reading。US1・US6・FR-007。見本の1）。読んでいる本を上に、最後に取りこんだ順。読んだ本・やめた本は閉じておく。
+// 本棚の画面（/reading。US1・US6・FR-007。見本の1）。並びは窓口のとおり（状態の並び〈読んでいる途中が上〉・最後に取りこんだ順）。
+// 上に状態と買ったかの絞りこみ（reading-003 の US3・US4・research R5）。絞りこみは道の search params（shelf-filter.ts）に入れ、
+// 本の画面から戻っても同じ絞りこみで出す。本は全部を受けとり、画面で絞る。
 // 主の操作は「取りこむ」（まとまりの終わりの ButtonRow。DESIGN.md のボタンの並べ方）。
 // 上に探す欄（reading-002 の US2）。探す言葉は画面の状態だけに持つ（道・search params・sessionStorage に入れない。PRD 5章）。
 import {
+  READING_BOOK_STATUSES,
+  READING_BOOK_STATUS_LABELS,
+  READING_PURCHASE_STATUS_LABELS,
   READING_SEARCH_LIMITS,
   READING_SOURCE_LABELS,
   countChars,
 } from "@workspace/contracts/reading";
 import type { BookSummary, SearchResult } from "@workspace/contracts/reading";
-import { Link } from "@tanstack/react-router";
+import { Link, getRouteApi, useNavigate } from "@tanstack/react-router";
+import { Badge } from "@workspace/ui/components/badge";
 import { Button, buttonVariants } from "@workspace/ui/components/button";
 import { ButtonRow } from "@workspace/ui/components/button-row";
-import { Disclosure } from "@workspace/ui/components/disclosure";
+import { ChoiceChips } from "@workspace/ui/components/choice-chips";
 import { Field } from "@workspace/ui/components/field";
 import { Input } from "@workspace/ui/components/input";
 import { useRef, useState } from "react";
@@ -21,7 +27,10 @@ import { SessionGate } from "../account/index.ts";
 import { Cover } from "./Cover.tsx";
 import { searchReading } from "./api.ts";
 import { SearchResults } from "./SearchResults.tsx";
+import { READING_ROUTE_PATTERNS } from "./paths.ts";
 import { useBooks } from "./queries.ts";
+import { SHELF_PURCHASES } from "./shelf-filter.ts";
+import type { ShelfFilter } from "./shelf-filter.ts";
 import { LoadError, Loading } from "./states.tsx";
 
 /**
@@ -33,6 +42,13 @@ import { LoadError, Loading } from "./states.tsx";
 function BookRow({ book }: { book: BookSummary }) {
   const titleId = `reading-book-${book.id}`;
   const sources = book.sources.map((source) => READING_SOURCE_LABELS[source]).join("・");
+  const detail = [
+    READING_BOOK_STATUS_LABELS[book.status],
+    sources === "" ? null : sources,
+    `マーカー ${book.markerCount}`,
+  ]
+    .filter(Boolean)
+    .join("・");
   return (
     <li
       aria-labelledby={titleId}
@@ -48,8 +64,11 @@ function BookRow({ book }: { book: BookSummary }) {
         >
           {book.title}
         </Link>
-        <span className="text-s text-text-sub">
-          {sources ? `${sources}・` : ""}マーカー {book.markerCount}
+        <span className="flex flex-wrap items-center gap-x3s text-s text-text-sub">
+          {detail}
+          {book.purchaseStatus === "none" ? null : (
+            <Badge>{READING_PURCHASE_STATUS_LABELS[book.purchaseStatus]}</Badge>
+          )}
         </span>
       </div>
     </li>
@@ -154,18 +173,52 @@ function SearchForm({ onResult }: { onResult: (result: SearchResult | undefined)
   );
 }
 
+/** 「すべて」の選択肢の値（道には載せない）。 */
+const ALL = "all";
+
+/**
+ * 絞りこみに合う本か。
+ * @param book 本
+ * @param filter 絞りこみ
+ * @returns 合えば true
+ */
+function matches(book: BookSummary, filter: ShelfFilter): boolean {
+  return (
+    (filter.status === undefined || book.status === filter.status) &&
+    (filter.purchase === undefined || book.purchaseStatus === filter.purchase)
+  );
+}
+
+/** 本棚の中身が受け取るもの。 */
+type ShelfProps = {
+  /** 絞りこみ */
+  filter: ShelfFilter;
+  /** 絞りこみを変えたとき */
+  onFilterChange: (filter: ShelfFilter) => void;
+};
+
 /**
  * 本棚の中身（ログインしているとき）。
+ * @param props 絞りこみ（filter）・変えたとき（onFilterChange）
  * @returns 画面の要素
  */
-function Shelf() {
+function Shelf({ filter, onFilterChange }: ShelfProps) {
   const query = useBooks();
   const [result, setResult] = useState<SearchResult>();
   const books = query.data?.items ?? [];
-  // 「これから読む」「気になる」（reading-003 の DB の変更で足した状態）は、絞りこみができるまで読んでいる本と一緒に出す
-  const reading = books.filter((book) => book.status !== "finished" && book.status !== "dropped");
-  const finished = books.filter((book) => book.status === "finished");
-  const dropped = books.filter((book) => book.status === "dropped");
+  const shown = books.filter((book) => matches(book, filter));
+  // 冊数は、もう一方の絞りこみの中で数える
+  const statusCount = (status: ShelfFilter["status"]) =>
+    books.filter((book) => matches(book, { ...filter, status })).length;
+  const purchaseCount = (purchase: ShelfFilter["purchase"]) =>
+    books.filter((book) => matches(book, { ...filter, purchase })).length;
+  const filtered = filter.status !== undefined || filter.purchase !== undefined;
+  const heading = [
+    filter.status ? READING_BOOK_STATUS_LABELS[filter.status] : null,
+    filter.purchase ? READING_PURCHASE_STATUS_LABELS[filter.purchase] : null,
+  ]
+    .filter(Boolean)
+    .join("・");
   return (
     <Page title="本棚">
       {books.length > 0 ? <SearchForm onResult={setResult} /> : null}
@@ -174,30 +227,62 @@ function Shelf() {
       {query.isError ? (
         <LoadError error={query.error} onRetry={() => void query.refetch()} />
       ) : null}
+      {query.isSuccess && !result && books.length > 0 ? (
+        <div className="flex flex-col gap-xs">
+          <ChoiceChips
+            label="状態で絞る"
+            options={[
+              { value: ALL, label: `すべて（${statusCount(undefined)}）` },
+              ...READING_BOOK_STATUSES.map((status) => ({
+                value: status,
+                label: `${READING_BOOK_STATUS_LABELS[status]}（${statusCount(status)}）`,
+              })),
+            ]}
+            value={filter.status ?? ALL}
+            onValueChange={(value) => {
+              const { status: _status, ...rest } = filter;
+              onFilterChange(value === ALL ? rest : { ...rest, status: value });
+            }}
+          />
+          <ChoiceChips
+            label="買ったかで絞る"
+            options={[
+              { value: ALL, label: `すべて（${purchaseCount(undefined)}）` },
+              ...SHELF_PURCHASES.map((purchase) => ({
+                value: purchase,
+                label: `${READING_PURCHASE_STATUS_LABELS[purchase]}（${purchaseCount(purchase)}）`,
+              })),
+            ]}
+            value={filter.purchase ?? ALL}
+            onValueChange={(value) => {
+              const { purchase: _purchase, ...rest } = filter;
+              onFilterChange(value === ALL ? rest : { ...rest, purchase: value });
+            }}
+          />
+        </div>
+      ) : null}
       {query.isSuccess && !result ? (
-        <section aria-labelledby="reading-now" className="flex flex-col gap-xxs">
-          <h2 id="reading-now" className="text-m font-bold">
-            読んでいる本（{reading.length}冊）
+        <section aria-labelledby="reading-books" className="flex flex-col gap-xxs">
+          <h2 id="reading-books" className="text-m font-bold">
+            {heading === "" ? "すべての本" : `${heading}の本`}（{shown.length}冊）
           </h2>
-          {reading.length === 0 ? (
+          {books.length === 0 ? (
             <p className="text-m text-text-sub">
-              {books.length === 0
-                ? "まだ本がありません。GoodNotes で書き出した PDF を取りこむか、本を足してください。"
-                : "読んでいる本はありません。"}
+              まだ本がありません。GoodNotes や Kindle
+              で書き出したファイルを取りこむか、本を足してください。
             </p>
+          ) : shown.length === 0 ? (
+            <div className="flex flex-wrap items-baseline gap-xxs">
+              <p className="text-m text-text-sub">この絞りこみの本はありません。</p>
+              {filtered ? (
+                <Button size="small" variant="text" onClick={() => onFilterChange({})}>
+                  すべての本を見る
+                </Button>
+              ) : null}
+            </div>
           ) : (
-            <BookItems books={reading} />
+            <BookItems books={shown} />
           )}
-          {finished.length > 0 ? (
-            <Disclosure summary={`読んだ本（${finished.length}冊）`}>
-              <BookItems books={finished} />
-            </Disclosure>
-          ) : null}
-          {dropped.length > 0 ? (
-            <Disclosure summary={`やめた本（${dropped.length}冊）`}>
-              <BookItems books={dropped} />
-            </Disclosure>
-          ) : null}
         </section>
       ) : null}
       <ButtonRow>
@@ -214,12 +299,32 @@ function Shelf() {
 
 /**
  * 本棚の画面。
+ * @param props 絞りこみ（filter）・変えたとき（onFilterChange）
  * @returns 画面の要素
  */
-export function ShelfPage() {
+export function ShelfPage(props: ShelfProps) {
   return (
     <SessionGate>
-      <Shelf />
+      <Shelf {...props} />
     </SessionGate>
+  );
+}
+
+const shelfRouteApi = getRouteApi(READING_ROUTE_PATTERNS.shelf);
+
+/**
+ * 本棚の道の部品（道の search params の絞りこみを渡す。変えたら道を置きかえる＝戻るで絞りこみを1つずつたどらない）。
+ * @returns 画面の要素
+ */
+export function ShelfRoute() {
+  const filter = shelfRouteApi.useSearch();
+  const navigate = useNavigate();
+  return (
+    <ShelfPage
+      filter={filter}
+      onFilterChange={(next) =>
+        void navigate({ to: READING_ROUTE_PATTERNS.shelf, search: next, replace: true })
+      }
+    />
   );
 }

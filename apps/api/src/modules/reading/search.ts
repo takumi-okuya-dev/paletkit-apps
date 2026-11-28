@@ -10,9 +10,9 @@ import type {
   SearchHit,
   SearchResult,
 } from "@workspace/contracts/reading";
-import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import type { Executor } from "../../kernel/db.ts";
-import { toMarker } from "./repository.ts";
+import { SHELF_ORDER, toMarker } from "./repository.ts";
 import { readingBook, readingMarker } from "./schema.ts";
 
 /** 当たった所の前後に出す字数（コードポイント）。 */
@@ -20,13 +20,6 @@ export const SNIPPET_CONTEXT = 20;
 
 /** 結果の上限（1冊・全体。research R5）。 */
 export const SEARCH_LIMITS = { perBook: 20, total: 100 } as const;
-
-/** 本棚の並び（読んでいる本が上・最後に取りこんだ順・作った順。repository.ts の listBooks と同じ）。 */
-const SHELF_ORDER = [
-  sql`case when ${readingBook.status} = 'reading' then 0 else 1 end`,
-  sql`${readingBook.lastImportedAt} desc nulls last`,
-  desc(readingBook.createdAt),
-] as const;
 
 /**
  * 1つの欄の、最初に当たった所（当たらなければ undefined）。字はコードポイントで数え、絵文字を割らない。

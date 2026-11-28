@@ -1,5 +1,6 @@
 // 読書記録の本の窓口の入出力の形（specs/reading/001-bookshelf-import/contracts/reading.md）。ふつうの zod で書く（OpenAPI の名前は API の側で付ける）。
 // 字はコードポイントで数える。ISBN は13桁に直し、書影の URL は openBD の書影の置き場所だけを受ける（AD-33）。
+// 買う所のリンクは https:// の URL だけ（reading-003 の research R6）。
 import { z } from "zod";
 import { toIsbn13 } from "./isbn.ts";
 import { READING_BOOK_LIMITS, countChars } from "./limits.ts";
@@ -7,6 +8,7 @@ import {
   READING_BOOK_STATUSES,
   READING_CATALOG_SOURCES,
   READING_COVER_URL_PREFIX,
+  READING_PURCHASE_STATUSES,
   READING_SOURCES,
 } from "./options.ts";
 
@@ -68,6 +70,33 @@ export const CoverUrlInput = z
   })
   .nullish();
 
+/** 買う所のリンクの誤りの知らせ。 */
+const PURCHASE_URL_ERROR = "買う所は https:// で始まる URL を貼ってください。";
+
+/**
+ * 買う所のリンクとして受けてよいか（小文字の https:// で始まる・URL として読めてホスト名がある・ユーザー名とパスワードがない）。
+ * javascript:・data:・http: は通さない（XSS と中間者）。ユーザー名入りの URL は、ほかの所に見せかけるのに使われうる。
+ * URL の読み方は「HTTPS://」「https:/x」なども https: と読むが、リンクは書きかえずに持つので、頭の形は DB の CHECK と同じく字のまま確かめる。
+ * @param value 前後の空白を除いた URL
+ * @returns 受けてよければ true
+ */
+function isPurchaseUrl(value: string): boolean {
+  if (!value.startsWith("https://") || !URL.canParse(value)) return false;
+  const url = new URL(value);
+  return url.protocol === "https:" && url.hostname !== "" && !url.username && !url.password;
+}
+
+/** 買う所のリンク（https:// の URL。空や空白だけなら持たない＝null）。 */
+export const PurchaseUrlInput = z
+  .string()
+  .trim()
+  .refine((value) => value === "" || countChars(value) <= READING_BOOK_LIMITS.purchaseUrl, {
+    error: `買う所のリンクは${READING_BOOK_LIMITS.purchaseUrl}字までにしてください。`,
+  })
+  .refine((value) => value === "" || isPurchaseUrl(value), { error: PURCHASE_URL_ERROR })
+  .transform((value) => (value === "" ? null : value))
+  .nullish();
+
 /** 読む場所（重ならない組）。 */
 export const SourcesInput = z
   .array(z.enum(READING_SOURCES, { error: "読む場所を選び直してください。" }))
@@ -91,6 +120,8 @@ export const BookCreateInput = z.strictObject({
   want: optionalText("分かりたいこと", READING_BOOK_LIMITS.want),
   /** 読む場所 */
   sources: SourcesInput.optional(),
+  /** 状態（なければ読んでいる途中。reading-003） */
+  status: z.enum(READING_BOOK_STATUSES).optional(),
 });
 
 /** 本を足す入力の型。 */
@@ -108,6 +139,10 @@ export const BookUpdateInput = z.strictObject({
   status: z.enum(READING_BOOK_STATUSES).optional(),
   /** 読む場所 */
   sources: SourcesInput.optional(),
+  /** 買ったかどうか（reading-003） */
+  purchaseStatus: z.enum(READING_PURCHASE_STATUSES).optional(),
+  /** 買う所のリンク（"" か null で消す。reading-003） */
+  purchaseUrl: PurchaseUrlInput,
 });
 
 /** 本を直す入力の型。 */
@@ -134,6 +169,8 @@ export const BookSummary = z.object({
   coverUrl: z.string().nullable(),
   /** 状態 */
   status: z.enum(READING_BOOK_STATUSES),
+  /** 買ったかどうか（reading-003） */
+  purchaseStatus: z.enum(READING_PURCHASE_STATUSES),
   /** 読む場所 */
   sources: z.array(z.enum(READING_SOURCES)),
   /** 消していないマーカーの数 */
@@ -145,7 +182,7 @@ export const BookSummary = z.object({
 /** 本棚の1冊の型。 */
 export type BookSummary = z.infer<typeof BookSummary>;
 
-/** 本棚（読んでいる本が上・最後に取りこんだ順）。 */
+/** 本棚（状態の並び〈読んでいる途中が上〉・最後に取りこんだ順。reading-003 の research R5）。 */
 export const BookList = z.object({ items: z.array(BookSummary) });
 
 /** 本棚の型。 */

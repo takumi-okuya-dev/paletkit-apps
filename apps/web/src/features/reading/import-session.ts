@@ -45,3 +45,28 @@ export function getImportDraft(): ImportDraft | undefined {
 export function clearImportDraft(): void {
   draft = undefined;
 }
+
+/** 取りこみで状態を読んでいる途中に変えた本（本の画面で1回だけ知らせる。reading-003 の research R4）。 */
+let startedReadingBookId: string | undefined;
+
+/**
+ * 取りこみで、本の状態を読んでいる途中に変えたことを覚える。
+ * @param bookId 本
+ */
+export function noteStartedReading(bookId: string): void {
+  startedReadingBookId = bookId;
+}
+
+/**
+ * 本の状態を読んでいる途中に変えたばかりか（消さずに読む）。
+ * @param bookId 本
+ * @returns 変えたばかりなら true
+ */
+export function peekStartedReading(bookId: string): boolean {
+  return startedReadingBookId === bookId;
+}
+
+/** 読んでいる途中に変えた知らせを消す（本の画面で出したあと）。 */
+export function clearStartedReading(): void {
+  startedReadingBookId = undefined;
+}
