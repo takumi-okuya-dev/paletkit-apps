@@ -15,7 +15,7 @@
 # 2つの FROM（base・runtime）は同じ値にする（Dependabot は ARG を読まないので、FROM に直に書く）。
 
 # ---- 共通：pnpm を入れる（package.json の packageManager と同じ版。Node.js 26 には corepack がない）
-FROM node:26.13.1-trixie-slim@sha256:e6bedef217677b276c591795e169840edd9096dbf13f29df8ef8d1856b8820bc AS base
+FROM node:26.13.1-trixie-slim@sha256:abe7e5a82b61a8ef67b315b85497c9e65173387ccf2f4a029248184b8e020be5 AS base
 RUN npm install --global pnpm@12.21.0 && npm cache clean --force
 # CI=true：pnpm を問いかけなしで動かし、prepare（git の設定）を飛ばす
 ENV CI=true
@@ -37,7 +37,7 @@ RUN pnpm install --frozen-lockfile --prod --filter "api..." \
   && find apps/api/src packages/contracts/src packages/csv/src packages/secret-box/src -name "*.test.ts" -delete
 
 # ---- 動かすコンテナ（pnpm を持たない。ファイルは root の持ち物で、動かす人〈node〉は書き換えられない）
-FROM node:26.13.1-trixie-slim@sha256:e6bedef217677b276c591795e169840edd9096dbf13f29df8ef8d1856b8820bc AS runtime
+FROM node:26.13.1-trixie-slim@sha256:abe7e5a82b61a8ef67b315b85497c9e65173387ccf2f4a029248184b8e020be5 AS runtime
 ENV NODE_ENV=production \
   API_HOST=0.0.0.0 \
   API_PORT=8080 \
