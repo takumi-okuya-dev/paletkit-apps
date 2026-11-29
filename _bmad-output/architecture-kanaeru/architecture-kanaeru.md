@@ -4,10 +4,10 @@ type: architecture-spine
 purpose: build-substrate
 altitude: product
 paradigm: 'モジュラーモノリス（領域ごとのフォルダ・一方向の依存）'
-scope: 'kanaeru 全体（日常のちょっとした課題を解決するスイートの土台）と、最初の版の受付アプリ。2つ目からのアプリを並行して作るための決めごと（AD-15〜AD-21）。スイートの組織と契約の持ち主（AD-22）。受付アプリの予約とほかの主催者に開くこと（AD-23・AD-24）。試合表アプリ（AD-25〜AD-30）。人物メモ（AD-31）。読書記録（AD-32〜AD-34）'
+scope: 'kanaeru 全体（日常のちょっとした課題を解決するスイートの土台）と、最初の版の受付アプリ。2つ目からのアプリを並行して作るための決めごと（AD-15〜AD-21）。スイートの組織と契約の持ち主（AD-22）。受付アプリの予約とほかの主催者に開くこと（AD-23・AD-24）。試合表アプリ（AD-25〜AD-30）。人物メモ（AD-31・AD-35 中身の暗号）。読書記録（AD-32〜AD-34）'
 status: final
 created: '2026-11-19'
-updated: '2026-11-28'
+updated: '2026-11-29'
 binds: ['FR-1〜FR-25（PRD kanaeru 受付アプリ）', 'docs/backlog.md A（スイートとして並行開発できる構成への見直し）', 'FR-O1〜FR-O55・FR-T1〜FR-T66（PRD 組織と Threads のチーム運用）', 'FR-B1〜FR-B103（PRD 受付アプリの予約）', 'FR-M1〜FR-M28（PRD 試合表アプリ）', 'FR-P1〜FR-P18（PRD 人物メモ）', 'FR-R1〜FR-R32（PRD 読書記録の段階1）']
 sources: ['../prd-kanaeru-reception/prd-kanaeru-reception.md', '../prd-kanaeru-org/prd-kanaeru-org.md', '../prd-kanaeru-booking/prd-kanaeru-booking.md', '../prd-kanaeru-match/prd-kanaeru-match.md', '../prd-kanaeru-person/prd-kanaeru-person.md', '../prd-kanaeru-reading/prd-kanaeru-reading.md', '../brief-kanaeru-apps/brief-kanaeru-apps.md', '../../docs/architecture.md']
 companions: ['./.memlog.md']
@@ -15,7 +15,7 @@ companions: ['./.memlog.md']
 
 # 構成の決めごと — kanaeru
 
-作成：2026-11-19（決めた理由は [.memlog.md](./.memlog.md)。いまのコードの形は [docs/architecture.md](../../docs/architecture.md)。点検の記録は [reviews/](./reviews/)）。2026-11-19 直した（reception-002：交流会ごとの割引。AD-3・AD-5・AD-6・AD-7・Capability map。理由は [specs/reception/002-discounts/research.md](../../specs/reception/002-discounts/research.md)）。2026-11-19 直した（スイートとして並行開発できる構成への見直し：AD-15〜AD-21 を足し、AD-1・AD-3・AD-5・AD-9 を直した）。2026-11-19 主催者が確かめた（仮決めをすべて採用。AD-18 は共通にしてよいものを技術の道具に絞り、AD-20 の外の AI は本人の記録だけに決め、B1 はこのリポジトリの中。Constitution 1.1.0）。2026-11-20 直した（core-005：AD-3・AD-16 の売り方の列は売り始めるときに足す〈主催者が決めた〉・AD-15 の予約語に `settings`【仮決め】）。2026-11-20 直した（スイートの組織と契約の持ち主：AD-22 を足し、AD-3・AD-16・AD-19・Capability map・Deferred を直した。主催者が決めた〈組織単位の契約も見越す〉。同じ日に主催者の確かめで、持ち主の退会では組織に入れた記録を組織の管理者に引き継ぐ形と、退会の手順の順番〈suite → アプリ → account〉を AD-19・AD-22 に足した。範囲は [PRD 組織と Threads のチーム運用](../prd-kanaeru-org/prd-kanaeru-org.md)。【仮決め】の印は主催者の確かめを待つ）。2026-11-20 直した（受付アプリの予約と、ほかの主催者に開くこと：AD-23・AD-24 を足し、AD-1・AD-3・AD-5・AD-14・AD-19・Conventions・Capability map・Open Questions・Deferred を直した。主催者が決めた〈SaaS として複数の組織・個人に出す・予約はオプション・各組織の LINE 公式アカウント・メールを使う〈Constitution 1.2.0〉〉。範囲は [PRD 受付アプリの予約](../prd-kanaeru-booking/prd-kanaeru-booking.md)。【仮決め】の印は主催者の確かめを待つ）。2026-11-20 直した（booking-002：AD-14 に紐づけの道、AD-24 に Webhook の道・あいさつと許可リスト・設定の行の中身・送る道具の型の置き場所の注。理由は [specs/booking/002-notify/research.md](../../specs/booking/002-notify/research.md)）。2026-11-22 直した（試合表アプリ：AD-25〜AD-30 を足し、AD-3・AD-4・AD-14・AD-23・Consistency Conventions・Capability map・Open Questions・Deferred を直した。主催者が決めた〈見るだけのページはふつうのブラウザ・ログインなし〈Constitution 1.3.0〉・電波のない体育館で作る・組み直す・見せる・受付の交流会から名簿を入れる・組み方〉。範囲は [PRD 試合表アプリ](../prd-kanaeru-match/prd-kanaeru-match.md) 6章。【仮決め】の印は主催者の確かめを待つ）。2026-11-22 直した（Codex の指摘の確かめ：AD-28 に電波なしで渡す QR の版〈送り終えたあとの版〉と見る端末の比べ方、AD-29 に当日の組み直しで残す試合を足した）。2026-11-22 直した（booking-007：AD-24 の定時の処理を共通の窓口〈core-017〉に移した）。2026-11-27 直した（人物メモ：AD-31 を足し、AD-3・Consistency Conventions・Capability map・Open Questions・Deferred を直した。持ち主が決めた〈自分だけの非公開メモ・受付の名簿を出さない・外の AI に送らない・key は単数の `person`〉。範囲は [PRD 人物メモ](../prd-kanaeru-person/prd-kanaeru-person.md) 6章。持ち主は外出中で、【仮決め】の印は持ち主の確かめを待つ）
+作成：2026-11-19（決めた理由は [.memlog.md](./.memlog.md)。いまのコードの形は [docs/architecture.md](../../docs/architecture.md)。点検の記録は [reviews/](./reviews/)）。2026-11-19 直した（reception-002：交流会ごとの割引。AD-3・AD-5・AD-6・AD-7・Capability map。理由は [specs/reception/002-discounts/research.md](../../specs/reception/002-discounts/research.md)）。2026-11-19 直した（スイートとして並行開発できる構成への見直し：AD-15〜AD-21 を足し、AD-1・AD-3・AD-5・AD-9 を直した）。2026-11-19 主催者が確かめた（仮決めをすべて採用。AD-18 は共通にしてよいものを技術の道具に絞り、AD-20 の外の AI は本人の記録だけに決め、B1 はこのリポジトリの中。Constitution 1.1.0）。2026-11-20 直した（core-005：AD-3・AD-16 の売り方の列は売り始めるときに足す〈主催者が決めた〉・AD-15 の予約語に `settings`【仮決め】）。2026-11-20 直した（スイートの組織と契約の持ち主：AD-22 を足し、AD-3・AD-16・AD-19・Capability map・Deferred を直した。主催者が決めた〈組織単位の契約も見越す〉。同じ日に主催者の確かめで、持ち主の退会では組織に入れた記録を組織の管理者に引き継ぐ形と、退会の手順の順番〈suite → アプリ → account〉を AD-19・AD-22 に足した。範囲は [PRD 組織と Threads のチーム運用](../prd-kanaeru-org/prd-kanaeru-org.md)。【仮決め】の印は主催者の確かめを待つ）。2026-11-20 直した（受付アプリの予約と、ほかの主催者に開くこと：AD-23・AD-24 を足し、AD-1・AD-3・AD-5・AD-14・AD-19・Conventions・Capability map・Open Questions・Deferred を直した。主催者が決めた〈SaaS として複数の組織・個人に出す・予約はオプション・各組織の LINE 公式アカウント・メールを使う〈Constitution 1.2.0〉〉。範囲は [PRD 受付アプリの予約](../prd-kanaeru-booking/prd-kanaeru-booking.md)。【仮決め】の印は主催者の確かめを待つ）。2026-11-20 直した（booking-002：AD-14 に紐づけの道、AD-24 に Webhook の道・あいさつと許可リスト・設定の行の中身・送る道具の型の置き場所の注。理由は [specs/booking/002-notify/research.md](../../specs/booking/002-notify/research.md)）。2026-11-22 直した（試合表アプリ：AD-25〜AD-30 を足し、AD-3・AD-4・AD-14・AD-23・Consistency Conventions・Capability map・Open Questions・Deferred を直した。主催者が決めた〈見るだけのページはふつうのブラウザ・ログインなし〈Constitution 1.3.0〉・電波のない体育館で作る・組み直す・見せる・受付の交流会から名簿を入れる・組み方〉。範囲は [PRD 試合表アプリ](../prd-kanaeru-match/prd-kanaeru-match.md) 6章。【仮決め】の印は主催者の確かめを待つ）。2026-11-22 直した（Codex の指摘の確かめ：AD-28 に電波なしで渡す QR の版〈送り終えたあとの版〉と見る端末の比べ方、AD-29 に当日の組み直しで残す試合を足した）。2026-11-22 直した（booking-007：AD-24 の定時の処理を共通の窓口〈core-017〉に移した）。2026-11-27 直した（人物メモ：AD-31 を足し、AD-3・Consistency Conventions・Capability map・Open Questions・Deferred を直した。持ち主が決めた〈自分だけの非公開メモ・受付の名簿を出さない・外の AI に送らない・key は単数の `person`〉。範囲は [PRD 人物メモ](../prd-kanaeru-person/prd-kanaeru-person.md) 6章。持ち主は外出中で、【仮決め】の印は持ち主の確かめを待つ）。2026-11-29 直した（人物メモの中身の暗号：AD-35 を足し、AD-3・AD-31・Consistency Conventions・Open Questions 12・Deferred を直した。持ち主が決めた〈使う人ごとのデータの鍵をサーバーの鍵で包む・運営者が中身を見る道は一切作らない〉。根拠は [人物メモの暗号の調べもの](../prd-kanaeru-person/research-encryption/research-encryption.md)。【仮決め】の印は持ち主の確かめを待つ）
 
 ## Design Paradigm
 
@@ -84,7 +84,7 @@ flowchart TB
 | booking〈2026-11-20 足した。AD-23・AD-24〉 | `booking_setting`（交流会ごとの使い方・定員・見せる範囲・受け付けるか。2026-11-21 booking-004 で、枠を押さえるのをやめた時刻・中止の時刻・最後に知らせた日時と場所・変更に気づいた時刻・当日の空きを知らせた時刻を足した）・`booking_quota`（媒体の枠）・`booking_entry`（申込み＝名簿の行：名前・媒体・入口・状態・account か連絡のメール・当てたチェックイン）・`booking_offer`（打診と返事の期限）・`booking_consent`（案内の同意。相手は組織か持ち主）・`booking_contact`（LINE で申し込んだ人の任意のメール）・`booking_line_channel`・`booking_line_link`（公式アカウントの設定と紐づけ）・`booking_notice`（知らせの記録）・`booking_email_request`（メールで申し込む確認の待ち。2026-11-20 booking-003 で足した。申込みになる前の名前・アドレス・札の SHA-256 を24時間だけ持つ）。細かい列は仕様で決める |
 | suite | `app_setting`（アプリの key・公開の状態。売り方の列は売り始めるときに足す〈core-005。主催者が決めた〉）・`organization`・`organization_member`・`organization_invite`（組織。AD-22〈2026-11-20 足した〉）・`entitlement`（契約。持ち主はアカウントか組織のどちらか1つ〈2026-11-20 直した〉。売り始めるとき。AD-16・AD-22） |
 | match〈2026-11-22 足した。AD-25・AD-28〉 | `match_table`（試合表：持ち主・日付・設定〈試合の形・レベルの分け方・1試合の長さ〉・名簿と組み合わせと進み具合〈呼び名とレベルだけ。氏名は持たない〉・版の番号・担当の端末・くじの種・見るだけの札〈SHA-256〉と期限・つないだ交流会〈任意〉）・`match_table_organization`（組織に入れる）・`match_level_memory`（前に入れたレベル。account のある人だけ）【仮決め】 |
-| person〈2026-11-27 足した。AD-31〉 | `person_note`（人のメモ：使う人・フルネーム・よみ・LINE の名前・見た目の特徴・アカウント・タグ・話したこと・次に話したいこと・検索のためにそろえた文）・`person_meeting`（会った場：使う人・作り方〈`event`・`manual`〉・名前・日付・PaletKit の交流会〈任意。消えたら null〉・検索のためにそろえた文）・`person_note_meeting`（人と会った場の組。持ち主を含む複合の外部キー）【仮決め】。細かい列は仕様で決める |
+| person〈2026-11-27 足した。AD-31〉 | `person_note`（人のメモ：使う人・フルネーム・よみ・LINE の名前・見た目の特徴・アカウント・タグ・話したこと・次に話したいこと。2026-11-29 AD-35：中身は一覧の欄と本文の2つの暗号文。検索のためにそろえた文とタグのそろえた形は持たない）・`person_meeting`（会った場：使う人・作り方〈`event`・`manual`〉・名前・日付・PaletKit の交流会〈任意。消えたら null〉。AD-35：名前は暗号文・手で書いたものの一意はそろえた名前の HMAC と、その版）・`person_note_meeting`（人と会った場の組。持ち主を含む複合の外部キー）・`person_key`（使う人ごとのデータの鍵をサーバーの鍵で包んだもの。AD-35）【仮決め】。細かい列は仕様で決める |
 | account（足すとき） | `ai_credential`（利用者の API キーの暗号文。AD-20）・OAuth のクライアントとトークン（AD-21） |
 
 ### AD-4 — ログインは LINE のIDトークンを API が確かめ、自前のセッションを出す [ADOPTED]
@@ -418,7 +418,7 @@ flowchart TB
   - **消し方**：`person_note`・`person_meeting` の `owner_account_id` は `ON DELETE CASCADE`（AD-7）。退会の前の手順（AD-22 の (2)）は持たない。account の削除と同じトランザクションで外部キーが消すので、手順は要らない。
   - **会った場**：`person_meeting` は使う人の一覧の1件で、1件に何人もつながる。
     - 作ったあと変えない `source`（`event`・`manual`）を持つ。`event` のものは `event_id`（`ON DELETE SET NULL`）と、作ったときの名前と日付（日本時間の日付。Consistency Conventions の ID・時刻）の写しを持ち、あとから交流会を読み直さない（AD-25 の試合表と同じ）。
-    - 一意は部分の索引2つ：`(owner_account_id, event_id) WHERE event_id IS NOT NULL` と、`(owner_account_id, 名前をそろえた文, 日付) WHERE source = 'manual'`。交流会が消えて `event_id` が null になっても、手で書いたものとぶつからない（ぶつかると、人物メモを使っていない交流会の持ち主の退会が落ちる）。作る窓口は「なければ作り、あれば返す」【仮決め】。
+    - 一意は部分の索引2つ：`(owner_account_id, event_id) WHERE event_id IS NOT NULL` と、`(owner_account_id, 名前をそろえた文, 日付) WHERE source = 'manual'`（2026-11-29 AD-35：そろえた文は、そろえた名前の HMAC に替える）。交流会が消えて `event_id` が null になっても、手で書いたものとぶつからない（ぶつかると、人物メモを使っていない交流会の持ち主の退会が落ちる）。作る窓口は「なければ作り、あれば返す」【仮決め】。
     - 人と会った場の組 `person_note_meeting` は一意。`(note_id, owner_account_id)` と `(meeting_id, owner_account_id)` の複合の外部キー（どちらも CASCADE）で、持ち主の違うメモと会った場を結べないようにする【仮決め】。
   - **選べる交流会**：使う人が **自分の account でチェックインした・持ち主の（`event.owner_account_id`）・受付係の（`event_staff`）** 交流会。組織の役割（管理者・編集者・部員）は数えない（主催者向けの今の一覧 `listAccessibleEvents` は組織の役割を含むので、そのまま使わない）。
     - reception の `index.ts` に「その account がチェックインした交流会の ID の一覧」を、event の `index.ts` に「交流会の ID の一覧と、その account が持ち主か受付係の交流会」から `{eventId, name, startsAt}` をまとめて返す関数を足す（1件ずつ引かない）。どちらも持ち主の領域の小さな PR で先に入れる（AD-3）。
@@ -426,7 +426,7 @@ flowchart TB
   - **読んでよいもの（許す一覧）**：person が import してよいのは、account・suite の `index.ts`（今の利用者・`isAppVisible`）と、上の2つの関数・`eventTable`（`.references()` にだけ）だけ。交流会の参加者・申込みの名簿を出す関数（reception の `listCheckins`・`listEventAttendees`、booking の `listApplicantRoster` など）は呼ばない（PRD 人物メモ FR-P8）。lint の `no-restricted-imports` で止める（共通の PR で先に入れる）【仮決め】。
   - **検索**：持ち主の行だけを DB で探す。
     - そろえ方（NFKC・カタカナをひらがなに・小文字）と、当たった箇所を **もとの文の中の位置** で返す関数は、`packages/contracts/src/person` に1つずつ置く（NFKC は文字の数を変えるので、そろえた文の位置でもとの文を切らない）。前後の文は API が作り、画面はもう一度探さない。
-    - API は保存のたびに「検索のためにそろえた文」と、そろえ方の版を持つ。そろえ方を直す PR は、作り直しの DB の変更を同じ PR に入れる。`LIKE` の `%`・`_`・`\` は逃がす（`ESCAPE`）。会った場の名前は、会った場のそろえた文と結んで探す【仮決め】。
+    - ~~API は保存のたびに「検索のためにそろえた文」と、そろえ方の版を持つ。そろえ方を直す PR は、作り直しの DB の変更を同じ PR に入れる。`LIKE` の `%`・`_`・`\` は逃がす（`ESCAPE`）。~~ 2026-11-29 AD-35 で直した：検索のためにそろえた文は DB に持たず、API が持ち主の行を戻してから、同じそろえ方で探す（DB の `LIKE` は使わない）。会った場の名前も、戻してから一緒に探す【仮決め】。
     - **検索の言葉とタグは、URL に載せない**：検索は `POST /api/v1/person/notes/search` の1つにする。メモの欄の値（検索の言葉・タグ・名前）を、画面の道・search params・ハッシュ・sessionStorage に入れない（画面も同じ Cloud Run から出るので、URL は要求のログと閲覧の履歴に残る）。人物メモの画面は5秒おきの読み直しを使わない【仮決め】。
   - **書き足しと同時の編集**：書き足しの窓口は、画面が作る `clientRequestId` で二重を防ぐ。書き足しの見出しの日付は書き足した日（日本時間）【仮決め。持ち主の確かめを待つ】。メモの書き直しは版の番号で止め、食い違えば `409`【仮決め】。
   - **アカウントの欄**：URL の組み立てと確かめ（そのほかの URL は `http`・`https` だけ）は `packages/contracts/src/person` に1つ置き、API と画面の両方が使う。
@@ -435,7 +435,7 @@ flowchart TB
     - 運営者の画面にメモの中身を出さない。本物のメモをステージングに入れない【仮決め】。
     - 人物メモのすべての欄と検索の言葉は、ログ・エラーの知らせに出さない（Consistency Conventions のログ）。今の土台は、予期しないエラーの積み重ね（stack）をログに書き、DB のエラー（drizzle の `DrizzleQueryError`）は SQL に渡した値を含む。人物メモの表を作る前に、予期しない DB のエラーは SQLSTATE と制約の名前だけを書く形に、共通の PR で直す（困りごとの本文など、ほかの領域も同じ穴）。person は起こりうる DB のエラー（一意・外部キー・版の食い違い）を `AppError` に読みかえる。
   - **書き出し**：CSV は person の API が持ち主にだけ作る。列は3章のメモの欄（会った場は名前と日付）。作り方は `packages/csv`（式として読まれない守り。Consistency Conventions の書き出し）。
-  - **暗号**：最初の版は、メモの中身を暗号にしない（持ち主が決めた）。一般に公開する前に、暗号の形を決める（Deferred）。
+  - **暗号**：最初の版は、メモの中身を暗号にしない（持ち主が決めた）。一般に公開する前に、AD-35 の形（使う人ごとのデータの鍵をサーバーの鍵で包む）で暗号にする（2026-11-29 持ち主が決めた）。
 
 ### AD-32 — 読書記録は reading の領域が持ち、記録はすべて持ち主の account に付ける [ADOPTED]
 
@@ -490,6 +490,56 @@ flowchart TB
   - **送り方**：確かめの画面（FR-R9）で利用者が「入れる」を押したあと、マーカーを 100KB に収まる束に分けて `POST /api/v1/reading/books/{bookId}/markers:import` に順に送る。重なりは AD-32 の鍵で止めるので、途中で切れても、もう一度送ればよい。1回の取りこみは5,000件まで（多いときは `422`）。
   - 確かめの画面の「新しいマーカー」の数は、画面が `GET /api/v1/reading/books/{bookId}/marker-keys`（鍵の一覧）を読んで、端末の中で数える。
 
+### AD-35 — 人物メモの中身は、使う人ごとのデータの鍵で暗号にし、その鍵をサーバーの鍵で包む。運営者が中身を戻す道は作らない [ADOPTED]
+
+〈2026-11-29 足した：持ち主が決めた（使う人ごとのデータの鍵をサーバーの鍵で包む形で、一般公開の前に暗号にする・運営者が中身を見る道は一切作らない）。根拠は [人物メモの暗号の調べもの](../prd-kanaeru-person/research-encryption/research-encryption.md)。点検は [reviews/](./reviews/) の `*-person-encryption.md`。AD-31 の「暗号」と Deferred を閉じる。【仮決め】の印は持ち主の確かめを待つ〉
+
+- **Binds:** person（表・保存・検索・書き足し・CSV・移り方）・`packages/secret-box`（包む道具と鍵の導き方）・土台（`kernel/config.ts`・組み立て・jobs の tick・lint・`pnpm check`・Secret Manager と IAM）・account（退会の CASCADE）、PRD 人物メモ 7.3
+- **Prevents:** DB・バックアップ・DB の書き出しを読める人に、メモの中身が平文で見えること。運営者の画面・保守の道具・手で流すスクリプトから中身を戻せること。鍵の設定がない環境で、平文のまま保存されること・知られた鍵で包まれること。ほかの用途の鍵と同じ鍵になること・ほかの領域が人物メモの鍵を受け取ること。ステージングの鍵で本番のメモが開くこと。同時の要求がデータの鍵を2つ作り、先に包んだメモが開けなくなること。包んだ値を別の行・別の使う人へ写して開けること。2つの PR がひもづけや中身の形を別々に作り、開けない・欄が消えること。平文から移る途中に、書き込みが消える・会った場が二重になる・列を消して落ちること。そろえ方を直したときに、一意が黙って外れること。索引から中身が読み取れること。サーバーの鍵を替えるたびに、すべてのメモを包み直すこと
+- **Rule:**
+  - **鍵は2段**：
+    - **データの鍵**（DEK）は、使う人ごとに1つ（32バイト）。`person_key`（使う人1行。`owner_account_id` が主キーで `ON DELETE CASCADE`）に、サーバーの鍵で包んだ形（暗号文・IV・鍵の版）で持つ。平文の DEK は要求の間だけメモリーに置き、DB・ログ・キャッシュに残さない【仮決め】。
+    - **DEK を作るのは person の中の1つの関数**（`ensurePersonKey`）だけ。新しい DEK を包んで `INSERT … ON CONFLICT (owner_account_id) DO NOTHING RETURNING` し、返らなければ読み直して開ける。**包むのに使うのは、DB にある DEK だけ**（自分が作った DEK を、書けたか確かめずに使わない）。メモ・会った場を書くのは同じトランザクションの中で、そのあと。DEK を作り直す（替える）処理は作らない。テスト：同じ使う人で「人を足す」と「会った場を作る」を同時に流し、どちらも開けること。
+    - **サーバーの鍵**（KEK）は、人物メモ専用の鍵の束（`PERSON_ENCRYPTION_KEYS`・`PERSON_ENCRYPTION_KEY_VERSION`。形は `packages/secret-box` の版ごとの鍵の束）。外のサービスのトークンの鍵（`TOKEN_ENCRYPTION_KEYS`）と分け、環境（本番・ステージング）ごとに別の Secret Manager の秘密にする。Cloud Run のサービスにだけ渡し、DB の変更の job には渡さない【仮決め】。
+    - `person_key` を書きかえる `UPDATE` は、KEK の包み直しの1つだけ（`WHERE owner_account_id = $1 AND key_version = $読んだ版`）。
+  - **鍵の導き方と包む道具**：DEK から HKDF で用途ごとの鍵（中身を包む鍵・一意のための HMAC の鍵）を導き、DEK をそのまま AES の鍵にしない。包む形は `packages/secret-box` と同じ（AES-256-GCM・包むたびに新しい IV・ひもづけ）。KEK で DEK を包むのは、今の `seal` に DEK の base64 を渡せば足りる。足りないのは「生の鍵から HKDF で、用途ごとの箱と HMAC を導く関数」で、`packages/secret-box` に足す（業務を知らない技術の道具。AD-18）【仮決め】。
+  - **ひもづけと中身の形**（2つの PR が別々に作らないため）：
+    - ひもづけを作るのは person の `crypto.ts` の1つの関数だけ。形は `person:v1:<表の名前>:<行の ID>:<owner_account_id>`（uuid は小文字の36字）、`person_key` は `person:v1:person_key:<owner_account_id>`。固定の値の見本をテストに持つ。
+    - 行の ID は包む前に要る。今の主キーは DB の既定の `uuidv7()` なので、新しい行は同じトランザクションの中で先に `select uuidv7()` で ID を取ってから包んで書く【仮決め】。
+    - 暗号文の中身は版つきの JSON（`{"v":1,…}`）で、`packages/contracts/src/person` の形で読む。自分より新しい `v` の行は書き直さずに `409` を返す（前の版が新しい欄を消さないため）【仮決め】。
+  - **暗号にする所と、平文で残す所**：
+    - `person_note` の中身は、**暗号文を2つ** に分ける：一覧の欄（フルネーム・よみ・LINE の名前・見た目の特徴・アカウント・タグ）と、本文（話したこと・次に話したいこと）。一覧の画面は一覧の欄だけを戻し、本文（最大2万字）は詳しい画面・検索・書き足し・CSV のときだけ戻す【仮決め】。
+    - `person_meeting` は名前（交流会から作るものは写した名前）を暗号にする。
+    - 平文で残すのは、ID・`owner_account_id`・`event_id`・`source`・会った日・版の番号・作った時刻と直した時刻・`create_request_id`・`recent_append_ids`・`person_note_meeting`（人と会った場の組）。`event_id` からは、交流会の表で交流会の名前が分かる（PaletKit の交流会を会った場にしたことは、運営者から見える）。並びと一覧の上限（直した順・会った日の順）は、今のまま DB で決める。
+    - **検索のためにそろえた文**（AD-31）と、タグの `tag_keys` は持たない。長さと URL の確かめは、DB の CHECK から API の確かめ（contracts の形）に移る。
+  - **一意は、鍵つきのハッシュで**：手で書いた会った場の一意だけを、`(owner_account_id, そろえた名前の HMAC, 会った日) WHERE source = 'manual'` にする。交流会から作るものの一意（`event_id`）は変えない（AD-31）。
+    - HMAC の行に `index_version`（そろえ方と HMAC の作り方の版）を持つ。API は、使う人の要求の中で戻したときに、版の古い行の HMAC を作り直す（その使う人の行だけ）。版の古い行が残っている使う人では、HMAC の索引に頼らず、戻してから比べる。そろえ方を直す PR は版を上げ、作り直しのテストを入れる。すべての使う人を一度に作り直す処理は作らない。
+    - タグで絞る・部分一致は、戻してから API で行う。部分一致の暗号の索引（2文字ずつの組など）は作らない（頻度で中身が読まれうるため）。
+  - **検索・書き足し・CSV・会った場**：`POST /api/v1/person/notes/search`（AD-31）は、持ち主のメモと会った場をすべて読み、API で戻してから、`packages/contracts/src/person` の今のそろえ方で探す（当たった箇所の位置と前後の文は AD-31 のまま。速さとメモリーは Open Questions 12）。書き足し・CSV・会った場も、サーバーが戻して読み、包んで書く。書き足しの二重の防ぎ（`clientRequestId` と `recent_append_ids`）と版の番号の `409` は AD-31 のまま。
+  - **土台への配線**（共通の PR で先に入れる。[並行開発の決まり](../../docs/rules/parallel-development.md) 3-3）：`kernel/config.ts`・組み立て（`app.ts`）・`.env.example`・e2e・`infra/`（秘密・IAM・Cloud Run の環境の値・README）。今の `DomainRouteDeps` はすべての領域に同じものを渡すので、そこには足さず、人物メモの鍵は組み立てが person の窓口にだけ渡す【仮決め】。
+  - **鍵がないとき・壊れたとき**：
+    - `PERSON_ENCRYPTION_KEYS` が **ない** ときは起動し、person の窓口だけ `503 PERSON_ENCRYPTION_UNAVAILABLE`（平文で読みも書きもしない。ほかのアプリは止めない）。**あるのに形が合わない** ときは起動で落とす。
+    - コードに既定の鍵を持たない。手元の鍵は `pnpm local:setup` が作って `.env` に書き、テストはテストの中で作る。本番とステージングの鍵を手元に置かない【仮決め】。
+    - 包んだ版の鍵がない（`KeyRingError`）ときは `503 PERSON_ENCRYPTION_UNAVAILABLE`。ひもづけ違い・書きかえ（Web Crypto の `OperationError`）は `500` にし、ログには表の名前と行の ID だけを書く。画面は `PERSON_ENCRYPTION_UNAVAILABLE` を夜の停止（`DB_UNAVAILABLE`）と分けて出す。
+  - **KEK を替えるとき**：
+    - 2回のデプロイにする。1回目で束に新しい版を足し（今の版は前のまま）、すべての台が入れかわってから、2回目で今の版を新しい版にする。
+    - 包み直すのは `person_key` の DEK だけで、メモは包み直さない。使う人の要求で版の古い DEK を読んだときと、jobs の tick（AD-10 の DB が動いている時間）で、Cloud Run の中だけで流す。手元・手で流すスクリプトでは流さない。古い版を束から外すのは、その版の行が0になってから（tick が件数だけをログに書く）。
+  - **運営者が中身を戻す道を作らない**（持ち主が決めた。確かめ方まで決める）：
+    - 中身を戻す・包む・HMAC を作るのは `apps/api/src/modules/person/crypto.ts` の1つのファイルだけ。person の外（ほかの領域・`kernel`・`scripts/`・`apps/web`）からの import を lint の `no-restricted-imports` で止める。person の `index.ts` から、中身を戻す関数を出さない。
+    - 中身を戻す窓口の `operationId` の一覧をテストに持ち、すべてがログインと「持ち主か」の1つの関数を通ることを確かめる。jobs の tick に person が足すのは、KEK の包み直しだけ。
+    - `pnpm check` で、`scripts/` と `.github/` に `PERSON_ENCRYPTION` の文字がないことを確かめる【仮決め】。
+    - 運営者の画面・管理の窓口・手で流すスクリプト・保守の道具に、中身を戻す処理を作らない。問い合わせの対応でも中身を見ない。規約とプライバシーポリシーに、運営者は中身を扱わないと書く（PRD 人物メモ 7.3）。
+    - 外の AI・MCP・ログに出さないこと（AD-31）は変わらない。DEK・KEK・暗号文・HMAC の値もログとエラーの知らせに出さない。
+    - **技術で止めきれないこと**（規約と運用で守る。専門家の確認が要る。PRD 人物メモ 7.3）：
+      - GCP のプロジェクトのオーナー（`roles/owner`）は、今のまま Secret Manager の KEK を読める。KEK は人が作って秘密に入れる。
+      - `main`（ステージングは `develop`）にマージできる人は、KEK を使うコードを出せる（デプロイの身分は Cloud Run の実行の身分として動ける）。
+      - DB に書ける人は、セッションの札（今は鍵なしの SHA-256）を作れば、ふつうの person の窓口で中身を読める。人が本番の DB に書く道を作らない【仮決め】。札を鍵つきの HMAC にするかは Deferred。
+  - **退会**：`person_key` は account の削除と同じトランザクションで CASCADE で消え、DB の上の中身は戻せなくなる。包んだ DEK も同じ DB にあるので、Cloud SQL のバックアップ（毎日1回・7回分。AD-9）の中では戻せる。バックアップから消えるまでの日数は、暗号にしない今と同じ。
+  - **今ある平文からの移り方**：3段に分ける（AD-11・AD-17。どれも person の領域の PR）【仮決め】。
+    1. 暗号文の列・HMAC の列・`index_version`・`person_key` を足し、平文の列と `search_text`・`tag_keys`・`name_key` を null にできるようにする（CHECK も null を通す）。API は、**平文の列が null でなければ平文を正** として読み（デプロイ中に残る前の版が書いたもの）、その要求の中で包み直して平文を空にする。書くときはいつも暗号文にして、平文を空にする。手で書いた会った場を探す・作るときは、HMAC と `name_key` の両方で探す。残った平文は、使う人の要求の中か、person の一度だけの処理で包む。同じ持ち主・同じ日・同じ名前の会った場が2つになるときは、1つにまとめて `person_note_meeting` を付けかえる（やり方は仕様で決める）。
+    2. 平文の列を読まない・書かない API を出す（列はまだ残す）。
+    3. 平文の列・`search_text`・`tag_keys`・`name_key`・それらの索引と CHECK を消す。この DB の変更の SQL の頭で、平文の列が null でない行があれば `RAISE EXCEPTION` にし、残っていれば当たらない形で確かめる。
+
 ## Consistency Conventions
 
 | Concern | Convention |
@@ -501,11 +551,11 @@ flowchart TB
 | 選択肢 | 値は英語の短い code（例：`paypay`・`cash`・`free`）。文言と並び順は同じ列挙の隣に持つ。持ち主の領域の contracts に置く（申し込みの媒体・知ったきっかけ・支払い方法は reception、月いくら・仕事の立場・職種は survey）。DB は `text` と CHECK の制約 |
 | 同じ名前 | 手とLINEのチェックインの「同じ名前」は reception の API が決めて一覧の行に印を付ける。比べ方（前後の空白を除き、NFKC でそろえ、間の空白を消す）は reception の contracts に1つ |
 | 領域をまたぐ処理 | 領域をまたぐトランザクションは作らない（外部キーと一意の制約で守る） |
-| エラー | テンプレートの形（`{error: {code, message, requestId, fields?}}`）。未ログインは `401 UNAUTHENTICATED`、権限なしは `403`、DB の夜間停止は `503 DB_UNAVAILABLE`。見えないアプリは `404`（AD-16）、AI の答えの形の崩れは `422 AI_RESPONSE_INVALID`、AI の会社のエラーは `502 AI_PROVIDER_ERROR`（AD-20）、ほかの人が書く記録を持つアカウントの削除は `409 ACCOUNT_OWNS_SHARED_RECORDS`（AD-19） |
+| エラー | テンプレートの形（`{error: {code, message, requestId, fields?}}`）。未ログインは `401 UNAUTHENTICATED`、権限なしは `403`、DB の夜間停止は `503 DB_UNAVAILABLE`。見えないアプリは `404`（AD-16）、AI の答えの形の崩れは `422 AI_RESPONSE_INVALID`、AI の会社のエラーは `502 AI_PROVIDER_ERROR`（AD-20）、ほかの人が書く記録を持つアカウントの削除は `409 ACCOUNT_OWNS_SHARED_RECORDS`（AD-19）、人物メモの鍵がないときは `503 PERSON_ENCRYPTION_UNAVAILABLE`（AD-35） |
 | 一覧画面の更新 | TanStack Query の読み直しを5秒おきにする（つなぎっぱなしの仕組みは使わない）。チェックインと修正の後は、その場で読み直す。試合表の見るだけのページは、つながっているときだけ30秒おきに版の番号を確かめる（AD-26） |
 | 書き出し | API が作る UTF-8 の BOM つきの CSV。参加者の CSV は reception、困りごとの CSV は survey（どちらも主催者だけ）。作り方（BOM・CRLF・式として読まれない守り）は `packages/` の CSV の包み、画面のダウンロードは `apps/web/src/lib/download.ts` の1つずつ（AD-18。core-004 でまとめる） |
-| ログ | pino の JSON を標準出力へ（Cloud Logging が拾う）。困りごとの本文・IDトークン・クッキー・利用者の API キー・OAuth のトークン・AI に送ったプロンプトと答え・メールアドレス・LINE 公式アカウントの鍵・知らせの本文と札・人物メモのすべての欄と検索の言葉（AD-31）はログに書かない |
-| 設定 | 環境の違いは環境変数で持つ（`LINE_CHANNEL_IDS`・`ORGANIZER_LINE_USER_ID`・`OPEN_CHAT_URL`・`DATABASE_URL`・`NOTIFY_MODE`・`NOTIFY_ALLOWLIST`〈AD-24〉など。読むのは `kernel/config.ts`）。例外は組み立てのときに埋める `VITE_LIFF_ID`。秘密の値は Secret Manager から Cloud Run に渡す。アプリの公開の状態と売り方は設定にせず、suite の表に持つ（AD-16） |
+| ログ | pino の JSON を標準出力へ（Cloud Logging が拾う）。困りごとの本文・IDトークン・クッキー・利用者の API キー・OAuth のトークン・AI に送ったプロンプトと答え・メールアドレス・LINE 公式アカウントの鍵・知らせの本文と札・人物メモのすべての欄と検索の言葉（AD-31）・人物メモの鍵・暗号文・HMAC の値（AD-35）はログに書かない |
+| 設定 | 環境の違いは環境変数で持つ（`LINE_CHANNEL_IDS`・`ORGANIZER_LINE_USER_ID`・`OPEN_CHAT_URL`・`DATABASE_URL`・`NOTIFY_MODE`・`NOTIFY_ALLOWLIST`〈AD-24〉・`PERSON_ENCRYPTION_KEYS`〈AD-35〉など。読むのは `kernel/config.ts`）。例外は組み立てのときに埋める `VITE_LIFF_ID`。秘密の値は Secret Manager から Cloud Run に渡す。アプリの公開の状態と売り方は設定にせず、suite の表に持つ（AD-16） |
 | 1行に1つの一覧 | 領域やアプリを足すたびに1行足すファイルは `merge=union`（[並行開発の決まり](../../docs/rules/parallel-development.md) 3-1）：API の領域・画面の領域・アプリの一覧（AD-15）・MCP のツールの一覧（AD-21）・`docs/decisions.md`（AD-18） |
 
 ## Stack
@@ -664,7 +714,7 @@ apps/api/src/platform/mcp/     # /api/mcp とツールの一覧（AD-21。MCP �
 
 人物メモ（AD-31。2026-11-27 足した）で作りながら確かめること：
 
-12. 本文まで当たる検索を、持ち主の行だけを DB で部分一致に探す形（`owner_account_id` の索引）でまかなえるか（1人の使う人が数百人まで）。遅ければ索引を足す。pg_trgm は日本語の1〜2文字の言葉（名字の多く）に効きにくいので、日本語には pg_bigm（Cloud SQL のフラグ `cloudsql.enable_pg_bigm`）を先に比べる。
+12. ~~本文まで当たる検索を、DB の部分一致でまかなえるか（pg_bigm）~~ 2026-11-29 AD-35 で、DB では探さない形にした。代わりに、持ち主のメモをすべて戻してから探す形が、数千件・話したこと最大2万字で、要求の時間とメモリー（Cloud Run の1台・512Mi）に収まるかを、人物メモの暗号の仕様で測る。遅ければ、一覧の欄と本文を分けて戻すなど、person の中で直す。
 13. 人物メモの道を、LIFF を始めない道にするか（帰り道のスマホで開く。AD-4 の試合表と同じ扱い）。する場合は、AD-4 の試合表と同じく共通の PR で先に入れる。仕様で決める。
 
 読書記録（AD-32〜AD-34。2026-11-28 足した）で作る前・作りながら確かめること：
@@ -686,7 +736,9 @@ apps/api/src/platform/mcp/     # /api/mcp とツールの一覧（AD-21。MCP �
 - **アプリの中の AI（AI が代わりに動く）のモデルと費用**：kanaeru が費用を持つ AI を入れるときに決める（いまは段階1・2で利用者が持つ。原則 V）。
 - **AI に許す操作の記録と回数の制限**：MCP を作るときに決める（AD-21）。
 - **夜間の停止と MCP・暮らしのアプリ**：0時〜8時は DB が止まるので、MCP と暮らしのアプリも使えない（`503 DB_UNAVAILABLE`）。暮らしのアプリか MCP を出すときに AD-10 を見直す。人物メモは最初の版ではこのままでよい（持ち主が決めた）。一般に公開する前に見直す。
-- **人物メモの中身の暗号**：最初の版は暗号にしない（AD-31）。一般に公開する前に、サーバーの鍵（`packages/secret-box`）か、端末だけの鍵かを決める。検索の形（AD-31 の「検索のためにそろえた文」）も、そのときに見直す。
+- ~~**人物メモの中身の暗号**~~：2026-11-29 に AD-35 で決めた（使う人ごとのデータの鍵をサーバーの鍵で包む）。
+- **人物メモのデータの鍵をパスキーでも包むこと**（端末だけの鍵に近づける）：専門家に「運営者が鍵を持つ形では足りない」と言われたら決める。AD-35 のデータの鍵を、パスキー（PRF）ごとに包んだ写しと回復のコードでも包み、サーバーで包んだ写しを消す形にする。メモは包み直さないが、サーバーは使う人の端末なしでは DEK を使えなくなるので、AD-35 でサーバーが行う検索・書き足し・CSV・会った場の一意は、画面（ブラウザ）に移す（作り直しは大きい）。そのときに、使える端末の範囲（LINE の中のブラウザでは外のブラウザに送る）と、使う人の手間を持ち主が決める。端末の対応状況は、決める時点で確かめ直す（[調べもの](../prd-kanaeru-person/research-encryption/research-encryption.md) の古くなりやすい主張）。
+- **セッションの札を鍵つきの HMAC にすること**（土台。共通の PR）：今は鍵なしの SHA-256 なので、DB に書ける人は札を作って本人として入れる（AD-35 の技術で止めきれないこと）。人物メモの専門家の確認と一緒に決める。
 - **アカウントとログインの手段の表を分けること**：LINE 以外のログインの手段を足すときに決める（Web 用の LINE ログインは同じプロバイダーなので、同じ LINE のユーザーID で今の `account` に入れる）。
 - **試合表の空いたコートに次を入れる形・読み上げ・点数**：PRD 試合表アプリ 7.2 のとおり、この版では作らない。作るときに AD-28 の中身の形を広げる。
 - **読書記録の公開の本棚**（PRD 読書記録 4.9。段階2）：URL（独自のドメインは取らず Cloud Run の既定の URL で始め、利用者が増えたら取る。2026-11-28 に持ち主が決めた）・URL の形（AD-15 の `/<key>/…` に従うか）・LIFF を立ち上げないページ・題と OGP と状態コード・検索に出す・回数の制限・夜の停止の間の出し方（AD-10）・持ち主が止められること（AD-19 の例外）を、Constitution の改訂（1.4.0）と一緒に段階2の前に決める。
