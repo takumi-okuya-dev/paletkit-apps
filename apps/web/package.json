@@ -14,7 +14,7 @@
     "@tanstack/react-router": "^1.170.46",
     "@workspace/contracts": "workspace:*",
     "@workspace/ui": "workspace:*",
-    "hono": "^4.13.22",
+    "hono": "^4.13.23",
     "jsqr": "^1.4.0",
     "pdfjs-dist": "4.10.38",
     "react": "^19.3.1",
