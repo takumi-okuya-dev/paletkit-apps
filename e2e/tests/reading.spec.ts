@@ -5,6 +5,8 @@
 // reading-002：Kindle の見本の HTML（架空の文）を取りこみ（書名で新しい本を登録）、本棚で探して当たったマーカーへ移り、
 // あとで調べるで「調べる」の行き先を確かめ、分かったことを書く。本棚の結果・本の画面・あとで調べるも axe で確かめる。
 // reading-003：「気になる」で本を足し、本の画面で買う予定と買う所のリンクを入れ、本棚を状態と買ったかで絞る（道に入り、本を開いて戻っても同じ）。
+// reading-004：頼む文を出し、決めた形の JSON を貼って確かめてから説明の材料を残し、候補からやってみることにして、カレンダーのリンクの中身を見て、
+// 思い出す画面で「やった」を残す。説明の材料の画面・本の画面・思い出す画面も axe で確かめる。
 // 書誌の検索は外の API を呼ぶので、ここでは使わない（窓口の結合のテストで、出口を差しかえて確かめる）。
 // 読書記録のアプリは、台帳に行がない間は運営者だけに見える（AD-16）。始めに運営者として「公開」にし、終わりに「切」に戻す。
 // DB は消さない（LINE のユーザー ID に幅と時刻を入れて、前の回と見分ける）。書名とマーカーの文は、どれも架空のもの。
@@ -307,5 +309,104 @@ test("気になる本を足し、買う予定と買う所のリンクを入れ�
     .click();
   await expect(page).toHaveURL(/[?&]purchase=planned/u);
   await expect(page.getByRole("listitem", { name: "気になる見本の本" })).toContainText("買う予定");
+  expect(await readCspViolations()).toEqual([]);
+});
+
+test("説明の材料を AI の答えで作り、やってみることをカレンダーに入れ、思い出す画面で結果を残す", async ({
+  page,
+}, testInfo) => {
+  const readCspViolations = await collectCspViolations(page);
+  const tag = testInfo.project.name === "mobile" ? "b8" : "b7";
+  const lineUserId = `U${(tag + Date.now().toString(16)).padStart(32, "0")}`;
+  const login = await page.request.post("/api/v1/auth/test-login", {
+    data: { lineUserId, displayName: `話す人（${testInfo.project.name}）` },
+    headers: ORIGIN,
+  });
+  expect(login.status()).toBe(200);
+
+  // 本とマーカーを窓口で用意する（取りこみの画面は、ほかのテストで確かめている）
+  const created = await page.request.post("/api/v1/reading/books", {
+    data: { title: "話す見本の本", catalogSource: "manual", want: "仕組みを人に話せるようになる" },
+    headers: ORIGIN,
+  });
+  expect(created.status()).toBe(201);
+  const book = (await created.json()) as { id: string };
+  const imported = await page.request.post(`/api/v1/reading/books/${book.id}/markers/import`, {
+    data: {
+      source: "paste",
+      markers: [
+        {
+          text: "見本の仕組みは三つの層でできている",
+          comment: "大事",
+          page: 12,
+          position: 1_200_001,
+          question: false,
+        },
+        { text: "見本の層は下から順に働く", page: 20, position: 2_000_001, question: false },
+      ],
+    },
+    headers: ORIGIN,
+  });
+  expect(imported.status()).toBe(200);
+
+  // 本の画面から、説明の材料を作る
+  await page.goto(`/reading/books/${book.id}`);
+  await page.getByRole("link", { name: "説明の材料を作る" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "説明の材料を作る" })).toBeVisible();
+  await expect(page.getByText(/マーカー 2件を入れました/u)).toBeVisible();
+  await page.getByText("頼む文を見る").click();
+  await expect(page.getByRole("textbox", { name: "頼む文" })).toHaveValue(/話す見本の本/u);
+  await checkPage(page, "説明の材料を作る");
+
+  // 決めた形の JSON を貼って読み取り、確かめて残す
+  const answer = {
+    heading: "見本の仕組みを話す",
+    points: [
+      { text: "三つの層で考える", quote: "三つの層でできている", location: "p.12" },
+      { text: "下から順に働く", quote: "本にない見本の文", location: null },
+      { text: "層ごとに役目がある" },
+    ],
+    example: "朝の会議で、層ごとに話す",
+    tryIdeas: ["朝の会議で層ごとに話す"],
+  };
+  await page
+    .getByRole("textbox", { name: /AI の答え/u })
+    .fill(`答えです。\n\`\`\`json\n${JSON.stringify(answer)}\n\`\`\``);
+  await page.getByRole("button", { name: "読み取る" }).click();
+  await expect(page.getByRole("heading", { name: "3. 確かめて残す" })).toBeVisible();
+  await expect(page.getByText("自分のマーカーに見つからない引用")).toHaveCount(1);
+  await checkPage(page, "説明の材料（確かめる）");
+  await page.getByRole("button", { name: "残す" }).click();
+
+  // 本の画面の上に出る。候補をやってみることにする
+  await expect(page.getByRole("heading", { level: 1, name: "話す見本の本" })).toBeVisible();
+  await expect(page.getByText("見本の仕組みを話す")).toBeVisible();
+  await page.getByText(/全部を見る/u).click();
+  await page.getByRole("button", { name: "やってみることにする" }).click();
+  const tries = page.getByRole("region", { name: "やってみること" });
+  await expect(tries.getByText("朝の会議で層ごとに話す")).toBeVisible();
+  const calendar = tries.getByRole("link", { name: /Google カレンダーに入れる/u });
+  await expect(calendar).toHaveAttribute("target", "_blank");
+  const calendarUrl = new URL((await calendar.getAttribute("href")) ?? "");
+  expect(calendarUrl.searchParams.get("text")).toBe("やってみる：朝の会議で層ごとに話す");
+  const details = calendarUrl.searchParams.get("details") ?? "";
+  expect(details).toContain(`/reading/books/${book.id}/remember`);
+  await checkPage(page, "本の画面（説明の材料とやってみること）");
+
+  // カレンダーの説明のリンクから思い出す画面を開き、「やった」を残す
+  const rememberUrl = /思い出す：(\S+)/u.exec(details)?.[1] ?? "";
+  await page.goto(rememberUrl);
+  await expect(
+    page.getByRole("heading", { level: 1, name: "思い出す：話す見本の本" }),
+  ).toBeVisible();
+  await expect(page.getByText("見本の仕組みは三つの層でできている")).toBeVisible();
+  await checkPage(page, "思い出す");
+  await page
+    .getByRole("group", { name: "結果を残す" })
+    .getByRole("button", { name: "やった" })
+    .click();
+  await page.getByRole("textbox", { name: "一言（なくてもよい）" }).fill("会議が短くなった");
+  await page.getByRole("button", { name: "残す" }).click();
+  await expect(page.getByText("結果を残したもの（1）")).toBeVisible();
   expect(await readCspViolations()).toEqual([]);
 });

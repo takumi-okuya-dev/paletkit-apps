@@ -15,4 +15,8 @@ export const READING_ROUTE_PATTERNS = {
   confirm: "/reading/import/confirm",
   /** あとで調べる（reading-002） */
   questions: "/reading/questions",
+  /** 説明の材料を作る・直す（reading-004） */
+  explanation: "/reading/books/$bookId/explanation",
+  /** 思い出す（カレンダーの予定のリンクから開く。reading-004） */
+  remember: "/reading/books/$bookId/remember",
 } as const;

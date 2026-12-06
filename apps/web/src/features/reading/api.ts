@@ -3,8 +3,11 @@
 import type {
   BookCreateInput,
   BookUpdateInput,
+  ExplanationInput,
   MarkerImportInput,
   MarkerUpdateInput,
+  TryCreateInput,
+  TryUpdateInput,
 } from "@workspace/contracts/reading";
 import type { ModuleRoutes } from "../../../../api/src/client.ts";
 import { createApiClient, request } from "../../lib/api.ts";
@@ -143,4 +146,80 @@ export function searchReading(query: string) {
  */
 export function fetchQuestions() {
   return request(() => readingApi().questions.$get());
+}
+
+/**
+ * 貼り戻した AI の答えを読み取る（残さない。reading-004）。
+ * @param bookId 本の ID
+ * @param answer 貼った文
+ * @returns 読み取った下書き
+ */
+export function parseExplanation(bookId: string, answer: string) {
+  return request(() =>
+    readingApi().books[":bookId"].explanation.parse.$post({
+      param: { bookId },
+      json: { answer },
+    }),
+  );
+}
+
+/**
+ * 説明の材料を残す（なければ作り、あれば置きかえる）。
+ * @param bookId 本の ID
+ * @param input 材料
+ * @returns 残した材料
+ */
+export function saveExplanation(bookId: string, input: ExplanationInput) {
+  return request(() =>
+    readingApi().books[":bookId"].explanation.$put({ param: { bookId }, json: input }),
+  );
+}
+
+/**
+ * 説明の材料を消す。
+ * @param bookId 本の ID
+ * @returns なし
+ */
+export function deleteExplanation(bookId: string) {
+  return request(() => readingApi().books[":bookId"].explanation.$delete({ param: { bookId } }));
+}
+
+/**
+ * やってみることを足す。
+ * @param bookId 本の ID
+ * @param input 文と予定の日時
+ * @returns 足したやってみること
+ */
+export function createTry(bookId: string, input: TryCreateInput) {
+  return request(() =>
+    readingApi().books[":bookId"].tries.$post({ param: { bookId }, json: input }),
+  );
+}
+
+/**
+ * やってみることを直す。
+ * @param tryId やってみることの ID
+ * @param input 直す欄
+ * @returns 直したやってみること
+ */
+export function updateTry(tryId: string, input: TryUpdateInput) {
+  return request(() => readingApi().tries[":tryId"].$patch({ param: { tryId }, json: input }));
+}
+
+/**
+ * やってみることを消す。
+ * @param tryId やってみることの ID
+ * @returns なし
+ */
+export function deleteTry(tryId: string) {
+  return request(() => readingApi().tries[":tryId"].$delete({ param: { tryId } }));
+}
+
+/**
+ * 思い出す画面の中身を読み、出したマーカーを見せたにする。
+ * @param bookId 本の ID
+ * @returns 思い出す画面の中身
+ */
+export function rememberBook(bookId: string) {
+  return request(() => readingApi().books[":bookId"].remember.$post({ param: { bookId } }));
 }

@@ -1,9 +1,10 @@
 // 読書記録の画面の道（道の形は paths.ts）。どれも管理の外枠（staticData.layout を書かない）。
 // 画面は約束（zod）を読むので、開いたときに別に読む（lazyRouteComponent）。ログインは画面の中の SessionGate が確かめる。
-// マーカーの文・検索の言葉は道に載せない（PRD 5章）。validateSearch は本棚の絞りこみ（状態と買ったかの決まった値）だけに使う（reading-003）。
+// マーカーの文・検索の言葉は道に載せない（PRD 5章）。validateSearch は本棚の絞りこみ（状態と買ったかの決まった値。reading-003）と、説明の材料の作り方（reading-004）だけに使う。
 import { createRoute, lazyRouteComponent } from "@tanstack/react-router";
 import { rootRoute } from "../../lib/router.ts";
 import { READING_ROUTE_PATTERNS } from "./paths.ts";
+import { parseExplanationSearch } from "./explanation-mode.ts";
 import { parseShelfSearch } from "./shelf-filter.ts";
 
 /** 本棚。 */
@@ -40,6 +41,21 @@ export const readingConfirmRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: READING_ROUTE_PATTERNS.confirm,
   component: lazyRouteComponent(() => import("./ConfirmImportPage.tsx"), "ConfirmImportPage"),
+});
+
+/** 説明の材料を作る・直す（reading-004）。 */
+export const readingExplanationRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: READING_ROUTE_PATTERNS.explanation,
+  validateSearch: parseExplanationSearch,
+  component: lazyRouteComponent(() => import("./ExplanationPage.tsx"), "ExplanationRoute"),
+});
+
+/** 思い出す（reading-004）。 */
+export const readingRememberRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: READING_ROUTE_PATTERNS.remember,
+  component: lazyRouteComponent(() => import("./RememberPage.tsx"), "RememberRoute"),
 });
 
 /** あとで調べる。 */

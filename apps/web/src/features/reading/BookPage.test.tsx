@@ -1,6 +1,7 @@
 // 本の画面：分かりたいこと・章ごとに本の中の順・コメントを直す（? で印）・印の付け外し・マーカーを消す前に確かめる・本の設定。
 // reading-002：マーカーのある章と章ごとの数（押すとその章へ）・分かったこと・道のハッシュのマーカーへ移る。
 // reading-003：買う所（買ったかどうか・リンクを貼る・開く先のドメインと新しいタブ・https でないリンクの知らせ）・取りこみで読んでいる途中にした知らせ・マーカーがないときの案内。
+// reading-004：上の並び（説明の材料 → やってみること → 買う所）・材料の頭と全部・引用の印・コピー・候補をやってみることにする・材料がないときの入口。
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -255,5 +256,106 @@ describe("本の画面", () => {
       "3章 見本の窓口",
       "2章 見本の通信",
     ]);
+  });
+});
+
+describe("本の画面の上（reading-004）", () => {
+  /** 見本の材料。 */
+  const EXPLANATION = {
+    heading: "通信の仕組みを話す",
+    points: [
+      { text: "要点1の説明", quote: "見本のマーカーの文 A", location: "p.38" },
+      { text: "要点2の説明", quote: "本にない文", location: null },
+      { text: "要点3の説明", quote: null, location: null },
+    ],
+    example: "朝の会議で",
+    tryIdeas: ["朝の会議で結論から話す"],
+    origin: "ai" as const,
+    createdAt: "2026-12-06T03:00:00.000Z",
+    updatedAt: "2026-12-06T03:00:00.000Z",
+  };
+
+  /**
+   * 材料のある本に答え、やってみることを足す要求を受ける。
+   * @returns 送られた要求
+   */
+  function stubWithExplanation() {
+    return stubReadingApi((request) => {
+      if (request.method === "GET" && request.path === `/api/v1/reading/books/${BOOK_ID}`)
+        return Response.json({ ...BOOK, explanation: EXPLANATION });
+      if (request.method === "GET" && request.path === "/api/v1/reading/books")
+        return Response.json({ items: [SUMMARY] });
+      if (request.method === "POST" && request.path.endsWith("/tries")) {
+        return Response.json(
+          {
+            id: "0193a1b2-0000-7000-8000-000000000501",
+            bookId: BOOK_ID,
+            text: "朝の会議で結論から話す",
+            scheduledAt: "2026-12-20T03:00:00.000Z",
+            result: null,
+            resultNote: null,
+            resultAt: null,
+            createdAt: "2026-12-06T03:00:00.000Z",
+          },
+          { status: 201 },
+        );
+      }
+      return undefined;
+    });
+  }
+
+  it("説明の材料・やってみること・買う所の順に並び、思い出す画面へのリンクがある", async () => {
+    stub();
+    renderWithRouter(<BookPage bookId={BOOK_ID} />);
+    await screen.findByRole("heading", { name: "説明の材料" });
+    const headings = screen
+      .getAllByRole("heading", { level: 2 })
+      .map((heading) => heading.textContent);
+    expect(headings.slice(0, 3)).toEqual(["説明の材料", "やってみること", "買う所"]);
+    expect(screen.getByRole("link", { name: "説明の材料を作る" })).toHaveAttribute(
+      "href",
+      `/reading/books/${BOOK_ID}/explanation`,
+    );
+    expect(screen.getByRole("link", { name: "自分で書く" })).toHaveAttribute(
+      "href",
+      `/reading/books/${BOOK_ID}/explanation?mode=manual`,
+    );
+    expect(screen.getByRole("link", { name: /思い出す画面を開く/ })).toHaveAttribute(
+      "href",
+      `/reading/books/${BOOK_ID}/remember`,
+    );
+  });
+
+  it("材料は見出しと要点の頭を出し、開くと引用と印・話すときの例・候補が出る。コピーできる", async () => {
+    stubWithExplanation();
+    const user = userEvent.setup();
+    renderWithRouter(<BookPage bookId={BOOK_ID} />);
+    expect(await screen.findByText("通信の仕組みを話す")).toBeVisible();
+    expect(screen.getAllByText("要点1の説明")[0]).toBeVisible();
+    await user.click(screen.getByText(/全部を見る/));
+    expect(screen.getAllByText("自分のマーカーに見つからない引用")).toHaveLength(1);
+    expect(screen.getByText("朝の会議で")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "コピー" }));
+    expect(await screen.findByText("説明の材料をコピーしました。")).toBeVisible();
+    expect(await navigator.clipboard.readText()).toContain("通信の仕組みを話す");
+  });
+
+  it("候補の「やってみることにする」で、2週間後の12時のやってみることを足す", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-06T06:00:00Z") });
+    try {
+      const sent = stubWithExplanation();
+      const user = userEvent.setup();
+      renderWithRouter(<BookPage bookId={BOOK_ID} />);
+      await user.click(await screen.findByText(/全部を見る/));
+      await user.click(screen.getByRole("button", { name: "やってみることにする" }));
+      await waitFor(() =>
+        expect(sent.find((request) => request.method === "POST")?.body).toEqual({
+          text: "朝の会議で結論から話す",
+          scheduledAt: "2026-12-20T03:00:00.000Z",
+        }),
+      );
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

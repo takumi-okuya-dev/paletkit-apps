@@ -6,8 +6,10 @@ import {
   readingAddBookRoute,
   readingBookRoute,
   readingConfirmRoute,
+  readingExplanationRoute,
   readingImportRoute,
   readingQuestionsRoute,
+  readingRememberRoute,
   readingShelfRoute,
 } from "./routes.ts";
 
@@ -24,6 +26,8 @@ export const feature = {
     readingImportRoute,
     readingConfirmRoute,
     readingQuestionsRoute,
+    readingExplanationRoute,
+    readingRememberRoute,
   ],
   useNavItems: useReadingNavItems,
 } satisfies WebFeature;
