@@ -26,5 +26,7 @@ describe("予定の日時の欄", () => {
     expect(isNightTime("07:59")).toBe(true);
     expect(isNightTime("08:00")).toBe(false);
     expect(isNightTime("23:30")).toBe(false);
+    // 空（時刻を消したとき）は夜ではない
+    expect(isNightTime("")).toBe(false);
   });
 });

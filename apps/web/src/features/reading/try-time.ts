@@ -40,6 +40,6 @@ export function fromJstInputs(inputs: JstInputs): string | undefined {
  * @returns 0時〜8時なら true
  */
 export function isNightTime(time: string): boolean {
-  const hour = Number(time.slice(0, 2));
-  return Number.isInteger(hour) && hour < NIGHT_STOP_END_HOUR_JST;
+  if (!/^\d{2}:\d{2}/u.test(time)) return false;
+  return Number(time.slice(0, 2)) < NIGHT_STOP_END_HOUR_JST;
 }

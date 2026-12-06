@@ -431,7 +431,10 @@ function BookSettings({ book }: { book: Book }) {
         }
       >
         この本のマーカー（{book.markerCount}
-        ）を、選んだ本に寄せます。同じマーカーは1つになり、この本は消えます。
+        ）とやってみることを、選んだ本に寄せます。同じマーカーは1つになり、この本は消えます。
+        {book.explanation
+          ? "説明の材料は、まとめ先になければ寄せます。まとめ先にもあれば、この本の説明の材料は消えて戻せません。"
+          : null}
       </ConfirmDialog>
       <ConfirmDialog
         open={confirmDelete}
@@ -448,7 +451,8 @@ function BookSettings({ book }: { book: Book }) {
           )
         }
       >
-        この本と、マーカー（{book.markerCount}）を消します。元に戻せません。
+        この本と、マーカー（{book.markerCount}
+        ）・説明の材料・やってみることを消します。元に戻せません。
       </ConfirmDialog>
     </Disclosure>
   );

@@ -98,23 +98,23 @@ export function ExplanationSummary({ book }: { book: Book }) {
           人に話す前に、マーカーとメモから説明の材料を作れます。AI
           に頼む文をコピーして貼り戻すか、自分で書きます。
         </p>
-        <div className="flex flex-wrap gap-xxs">
-          <Link
-            to="/reading/books/$bookId/explanation"
-            params={{ bookId: book.id }}
-            className={buttonVariants({ size: "small", variant: "primary" })}
-          >
-            説明の材料を作る
-          </Link>
+        <ButtonRow>
           <Link
             to="/reading/books/$bookId/explanation"
             params={{ bookId: book.id }}
             search={{ mode: "manual" }}
-            className={buttonVariants({ size: "small" })}
+            className={buttonVariants()}
           >
             自分で書く
           </Link>
-        </div>
+          <Link
+            to="/reading/books/$bookId/explanation"
+            params={{ bookId: book.id }}
+            className={buttonVariants({ variant: "primary" })}
+          >
+            説明の材料を作る
+          </Link>
+        </ButtonRow>
       </section>
     );
   }
@@ -193,11 +193,10 @@ export function ExplanationSummary({ book }: { book: Book }) {
           <div className="flex flex-col gap-x3s">
             <h3 className="text-s font-bold">やってみることの候補</h3>
             <ul className="flex flex-col gap-xxs">
-              {explanation.tryIdeas.map((idea) => (
-                <li key={idea} className="flex flex-wrap items-center gap-xxs text-m">
+              {explanation.tryIdeas.map((idea, index) => (
+                <li key={index} className="flex flex-wrap items-center gap-xxs text-m">
                   <span className="break-words">{idea}</span>
                   <Button
-                    size="small"
                     disabled={pending || openTries >= READING_TRY_LIMITS.openPerBook}
                     onClick={() => void addTry(idea)}
                   >
@@ -209,28 +208,26 @@ export function ExplanationSummary({ book }: { book: Book }) {
           </div>
         </div>
       </Disclosure>
-      <div className="flex flex-wrap gap-xxs">
-        <Button size="small" onClick={() => void copy()}>
-          コピー
-        </Button>
+      <ButtonRow>
+        <Link
+          to="/reading/books/$bookId/explanation"
+          params={{ bookId: book.id }}
+          className={buttonVariants()}
+        >
+          AI で作り直す
+        </Link>
         <Link
           to="/reading/books/$bookId/explanation"
           params={{ bookId: book.id }}
           search={{ mode: "edit" }}
-          className={buttonVariants({ size: "small" })}
+          className={buttonVariants()}
         >
           直す
         </Link>
-        <Link
-          to="/reading/books/$bookId/explanation"
-          params={{ bookId: book.id }}
-          className={buttonVariants({ size: "small" })}
-        >
-          AI で作り直す
-        </Link>
-      </div>
+        <Button onClick={() => void copy()}>コピー</Button>
+      </ButtonRow>
       <ButtonRow>
-        <Button size="small" variant="text" onClick={() => setConfirmDelete(true)}>
+        <Button variant="text" onClick={() => setConfirmDelete(true)}>
           説明の材料を消す
         </Button>
       </ButtonRow>

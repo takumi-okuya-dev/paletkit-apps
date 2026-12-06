@@ -110,7 +110,8 @@ function Remember({ bookId }: { bookId: string }) {
 export function RememberPage({ bookId }: { bookId: string }) {
   return (
     <SessionGate>
-      <Remember bookId={bookId} />
+      {/* 本が変わったら読み直す（同じ部品を使い回すと、前の本の中身が残る） */}
+      <Remember key={bookId} bookId={bookId} />
     </SessionGate>
   );
 }

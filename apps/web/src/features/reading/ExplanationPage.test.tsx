@@ -160,6 +160,29 @@ describe("説明の材料を作る画面", () => {
     );
   });
 
+  it("「貼り直す」で戻っても、貼った文は残る", async () => {
+    stub();
+    const user = userEvent.setup();
+    renderWithRouter(<ExplanationPage bookId={BOOK_ID} />);
+    await user.click(await screen.findByRole("textbox", { name: /AI の答え/ }));
+    await user.paste(JSON.stringify(DRAFT));
+    await user.click(screen.getByRole("button", { name: "読み取る" }));
+    await user.click(await screen.findByRole("button", { name: "貼り直す" }));
+    expect(screen.getByRole("textbox", { name: /AI の答え/ })).toHaveValue(JSON.stringify(DRAFT));
+  });
+
+  it("材料のある本で欄が足りなければ、置きかえの確かめより先に、欄のそばに誤りを出す", async () => {
+    const sent = stub({ ...BOOK, explanation: EXISTING });
+    const user = userEvent.setup();
+    renderWithRouter(<ExplanationPage bookId={BOOK_ID} mode="manual" />);
+    await user.click(await screen.findByRole("button", { name: "残す" }));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(screen.getByRole("textbox", { name: "要点1の説明" })).toHaveAccessibleDescription(
+      /要点の説明を入れてください。/,
+    );
+    expect(sent.filter((request) => request.method === "PUT")).toEqual([]);
+  });
+
   it("誤りの場所を画面の言葉にする", () => {
     expect(problemLabel("heading")).toBe("見出し");
     expect(problemLabel("points")).toBe("要点");

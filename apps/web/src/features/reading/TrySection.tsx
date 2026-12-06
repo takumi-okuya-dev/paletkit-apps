@@ -136,6 +136,7 @@ function OpenTry({ item, book }: { item: Try; book: TryBook }) {
   const [error, setError] = useState<string>();
   const [rescheduled, setRescheduled] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleteError, setDeleteError] = useState<string>();
   const titleId = `reading-try-${item.id}`;
 
   /**
@@ -223,6 +224,22 @@ function OpenTry({ item, book }: { item: Try; book: TryBook }) {
     );
   };
 
+  /** 消す（誤りは確かめの画面にだけ出す）。 */
+  const remove = async () => {
+    if (pending) return;
+    setPending(true);
+    setDeleteError(undefined);
+    try {
+      await deleteTry(item.id);
+      await queryClient.invalidateQueries({ queryKey: READING_QUERY_KEYS.book(book.id) });
+      setConfirmDelete(false);
+    } catch (caught) {
+      setDeleteError(`消せませんでした。${errorMessage(caught)}`);
+    } finally {
+      setPending(false);
+    }
+  };
+
   return (
     <li
       aria-labelledby={titleId}
@@ -272,7 +289,14 @@ function OpenTry({ item, book }: { item: Try; book: TryBook }) {
             >
               直す
             </Button>
-            <Button size="small" variant="text" onClick={() => setConfirmDelete(true)}>
+            <Button
+              size="small"
+              variant="text"
+              onClick={() => {
+                setDeleteError(undefined);
+                setConfirmDelete(true);
+              }}
+            >
               消す
             </Button>
           </ButtonRow>
@@ -322,14 +346,8 @@ function OpenTry({ item, book }: { item: Try; book: TryBook }) {
         title="やってみることを消しますか"
         confirmLabel="消す"
         pending={pending}
-        error={error}
-        onConfirm={() =>
-          void write(
-            () => deleteTry(item.id),
-            "消せませんでした。",
-            () => setConfirmDelete(false),
-          )
-        }
+        error={deleteError}
+        onConfirm={() => void remove()}
       >
         「{item.text}」を消します。元に戻せません。
       </ConfirmDialog>
@@ -366,7 +384,6 @@ function AddTry({ book, full }: { book: TryBook; full: boolean }) {
     return (
       <ButtonRow>
         <Button
-          size="small"
           onClick={() => {
             setText("");
             setSchedule(toJstInputs(defaultTryTime(new Date())));
@@ -418,10 +435,10 @@ function AddTry({ book, full }: { book: TryBook; full: boolean }) {
       </Field>
       <ScheduleFields value={schedule} onChange={setSchedule} />
       <ButtonRow>
-        <Button size="small" onClick={() => setOpen(false)} disabled={pending}>
+        <Button onClick={() => setOpen(false)} disabled={pending}>
           やめる
         </Button>
-        <Button size="small" type="submit" variant="primary" disabled={pending}>
+        <Button type="submit" variant="primary" disabled={pending}>
           足す
         </Button>
       </ButtonRow>

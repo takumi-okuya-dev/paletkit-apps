@@ -110,7 +110,7 @@ export function problemLabel(path: string): string {
 function Problems({ problems }: { problems: Problem[] }) {
   if (problems.length === 0) return null;
   return (
-    <ul className="flex list-disc flex-col gap-x3s pl-m text-s text-danger">
+    <ul role="alert" className="flex list-disc flex-col gap-x3s pl-m text-s text-danger-text">
       {problems.map((problem, index) => (
         <li key={index}>
           {problem.label ? `${problem.label}：${problem.message}` : problem.message}
@@ -122,19 +122,24 @@ function Problems({ problems }: { problems: Problem[] }) {
 
 /**
  * 頼む文と、貼り戻す欄（AI の貼る形の段1と段2）。
- * @param props 本（book）・読み取れたとき（onParsed）
+ * @param props 本（book）・貼った文（answer。貼り直すときも残すため、親が持つ）・読み取れたとき（onParsed）
  * @param props.book 本
+ * @param props.answer 貼った文
+ * @param props.onAnswerChange 貼った文を変えたとき
  * @param props.onParsed 読み取った下書きを受ける
  * @returns 要素
  */
 function AskAndPaste({
   book,
+  answer,
+  onAnswerChange,
   onParsed,
 }: {
   book: Book;
+  answer: string;
+  onAnswerChange: (answer: string) => void;
   onParsed: (draft: ExplanationDraft) => void;
 }) {
-  const [answer, setAnswer] = useState("");
   const [pending, setPending] = useState(false);
   const [problems, setProblems] = useState<Problem[]>([]);
   const [notice, setNotice] = useState<{ tone: "success" | "danger"; text: string }>();
@@ -224,7 +229,11 @@ function AskAndPaste({
           label="AI の答え"
           description="AI の答えのコードの枠を、枠ごとコピーして貼ってください（前後の説明の文があってもかまいません）。"
         >
-          <Textarea rows={8} value={answer} onChange={(event) => setAnswer(event.target.value)} />
+          <Textarea
+            rows={8}
+            value={answer}
+            onChange={(event) => onAnswerChange(event.target.value)}
+          />
         </Field>
         <Problems problems={problems} />
         <ButtonRow>
@@ -261,6 +270,7 @@ function Review({ book, initial, origin, confirmReplace, onBack }: ReviewProps) 
   const navigate = useNavigate();
   const [form, setForm] = useState<DraftForm>(initial);
   const [problems, setProblems] = useState<Problem[]>([]);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [pending, setPending] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [saveError, setSaveError] = useState<string>();
@@ -289,50 +299,73 @@ function Review({ book, initial, origin, confirmReplace, onBack }: ReviewProps) 
     }));
   };
 
-  /** 残す（確かめが要れば、先に確かめる）。 */
-  const save = async () => {
+  /**
+   * 欄を確かめる。誤りは欄のそば（Field の error）と、上のまとめの一覧に出す。
+   * @returns 残す入力（誤りがあれば undefined）
+   */
+  const validate = (): ExplanationInput | undefined => {
     const parsed = ExplanationInput.safeParse({ ...form, origin });
-    if (!parsed.success) {
-      setConfirming(false);
-      setProblems(
-        parsed.error.issues.map((issue) => ({
-          label: problemLabel(issue.path.map(String).join(".")),
-          message: issue.message,
-        })),
-      );
-      return;
+    if (parsed.success) {
+      setProblems([]);
+      setFieldErrors({});
+      return parsed.data;
     }
-    setProblems([]);
+    const byPath: Record<string, string> = {};
+    for (const issue of parsed.error.issues) {
+      const path = issue.path.map(String).join(".");
+      byPath[path] ??= issue.message;
+    }
+    setFieldErrors(byPath);
+    setProblems(
+      parsed.error.issues.map((issue) => ({
+        label: problemLabel(issue.path.map(String).join(".")),
+        message: issue.message,
+      })),
+    );
+    return undefined;
+  };
+
+  /**
+   * 残して、本の画面へ移る。
+   * @param input 確かめた入力
+   */
+  const persist = async (input: ExplanationInput) => {
     setPending(true);
     setSaveError(undefined);
     try {
-      await saveExplanation(book.id, parsed.data);
+      await saveExplanation(book.id, input);
       await queryClient.invalidateQueries({ queryKey: READING_QUERY_KEYS.book(book.id) });
       await navigate({ to: "/reading/books/$bookId", params: { bookId: book.id } });
     } catch (caught) {
       const message = `残せませんでした。${errorMessage(caught)}`;
       setSaveError(message);
-      if (!confirming) setProblems([{ label: "", message }]);
+      if (!confirmReplace) setProblems([{ label: "", message }]);
     } finally {
       setPending(false);
     }
   };
 
   /**
-   * 送る。
+   * 送る（欄を確かめてから、要れば置きかえを確かめる）。
    * @param event 送る出来事
    */
   const submit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (pending) return;
-    if (confirmReplace) setConfirming(true);
-    else void save();
+    const input = validate();
+    if (!input) return;
+    if (confirmReplace) {
+      setSaveError(undefined);
+      setConfirming(true);
+    } else {
+      void persist(input);
+    }
   };
 
   return (
     <form noValidate onSubmit={submit} className="flex max-w-form flex-col gap-s">
       <h2 className="text-m font-bold">{onBack ? "3. 確かめて残す" : "説明の材料"}</h2>
-      <Field label="見出し" description="分かりたいことに答える一文">
+      <Field label="見出し" description="分かりたいことに答える一文" error={fieldErrors.heading}>
         <Input
           value={form.heading}
           onChange={(event) => setForm({ ...form, heading: event.target.value })}
@@ -342,19 +375,29 @@ function Review({ book, initial, origin, confirmReplace, onBack }: ReviewProps) 
         <legend className="text-m font-bold">
           要点（{LIMITS.pointsMin}〜{LIMITS.pointsMax}個）
         </legend>
+        {fieldErrors.points ? (
+          <p className="text-s text-danger-text">{fieldErrors.points}</p>
+        ) : null}
         {form.points.map((point, index) => (
           <div
             key={index}
             className="flex flex-col gap-x3s rounded-md border border-border bg-surface p-xs"
           >
-            <Field label={`要点${index + 1}の説明`} description="自分の言葉で">
+            <Field
+              label={`要点${index + 1}の説明`}
+              description="自分の言葉で"
+              error={fieldErrors[`points.${index}.text`]}
+            >
               <Textarea
                 rows={3}
                 value={point.text}
                 onChange={(event) => setPoint(index, { text: event.target.value })}
               />
             </Field>
-            <Field label={`要点${index + 1}の引用（なくてもよい）`}>
+            <Field
+              label={`要点${index + 1}の引用（なくてもよい）`}
+              error={fieldErrors[`points.${index}.quote`]}
+            >
               <Input
                 value={point.quote}
                 onChange={(event) => setPoint(index, { quote: event.target.value })}
@@ -366,7 +409,10 @@ function Review({ book, initial, origin, confirmReplace, onBack }: ReviewProps) 
                 <span className="ml-x3s text-text-sub">本の文と同じか、確かめてください。</span>
               </p>
             ) : null}
-            <Field label={`要点${index + 1}の位置（なくてもよい）`}>
+            <Field
+              label={`要点${index + 1}の位置（なくてもよい）`}
+              error={fieldErrors[`points.${index}.location`]}
+            >
               <Input
                 value={point.location}
                 onChange={(event) => setPoint(index, { location: event.target.value })}
@@ -403,7 +449,7 @@ function Review({ book, initial, origin, confirmReplace, onBack }: ReviewProps) 
           </ButtonRow>
         ) : null}
       </fieldset>
-      <Field label="話すときの例">
+      <Field label="話すときの例" error={fieldErrors.example}>
         <Textarea
           rows={4}
           value={form.example}
@@ -414,9 +460,12 @@ function Review({ book, initial, origin, confirmReplace, onBack }: ReviewProps) 
         <legend className="text-m font-bold">
           やってみることの候補（{LIMITS.tryIdeasMin}〜{LIMITS.tryIdeasMax}個）
         </legend>
+        {fieldErrors.tryIdeas ? (
+          <p className="text-s text-danger-text">{fieldErrors.tryIdeas}</p>
+        ) : null}
         {form.tryIdeas.map((idea, index) => (
           <div key={index} className="flex items-end gap-xxs">
-            <Field label={`候補${index + 1}`}>
+            <Field label={`候補${index + 1}`} error={fieldErrors[`tryIdeas.${index}`]}>
               <Input value={idea} onChange={(event) => setIdea(index, event.target.value)} />
             </Field>
             {form.tryIdeas.length > LIMITS.tryIdeasMin ? (
@@ -462,7 +511,11 @@ function Review({ book, initial, origin, confirmReplace, onBack }: ReviewProps) 
         danger={false}
         pending={pending}
         error={saveError}
-        onConfirm={() => void save()}
+        onConfirm={() => {
+          const input = validate();
+          if (input) void persist(input);
+          else setConfirming(false);
+        }}
       >
         この本の今の説明の材料を、新しい中身に置きかえます。前の中身には戻せません。
       </ConfirmDialog>
@@ -481,6 +534,8 @@ function ExplanationBody({ book, mode }: { book: Book; mode: ExplanationMode }) 
   const existing = book.explanation;
   const editing = mode === "edit" && existing !== null;
   const [parsed, setParsed] = useState<DraftForm>();
+  // 貼った文は「貼り直す」で戻っても残す（段の部品を付け直しても消えないよう、ここで持つ）
+  const [answer, setAnswer] = useState("");
 
   const title = editing
     ? "説明の材料を直す"
@@ -527,7 +582,14 @@ function ExplanationBody({ book, mode }: { book: Book; mode: ExplanationMode }) 
       />
     );
   } else {
-    body = <AskAndPaste book={book} onParsed={(draft) => setParsed(toForm(draft))} />;
+    body = (
+      <AskAndPaste
+        book={book}
+        answer={answer}
+        onAnswerChange={setAnswer}
+        onParsed={(draft) => setParsed(toForm(draft))}
+      />
+    );
   }
 
   return (
