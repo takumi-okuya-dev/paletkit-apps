@@ -62,7 +62,7 @@ DB の変更は1つ（`apps/api/drizzle/0029_reading_explanation_try.sql`。番�
 
 | 名前 | 中身 |
 |---|---|
-| `READING_EXPLANATION_LIMITS` | heading 200・pointText 1,000・quote 200・location 50・example 2,000・tryIdea 200・points 3〜5・tryIdeas 1〜3・answer 100,000・promptMax 12,000 |
+| `READING_EXPLANATION_LIMITS` | heading 200・pointText 1,000・quote 200・location 50・example 2,000・tryIdea 200・points 3〜5・tryIdeas 1〜3・answer 30,000・prompt 12,000・quoteAsk 100 |
 | `READING_TRY_LIMITS` | text 200・note 500・openPerBook 3 |
 | `READING_TRY_RESULTS`・`READING_TRY_RESULT_LABELS` | `done`（やった）・`not_yet`（まだ）・`dropped`（やめた） |
 | `READING_EXPLANATION_ORIGINS` | `ai`・`manual` |

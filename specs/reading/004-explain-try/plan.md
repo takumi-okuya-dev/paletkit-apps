@@ -54,8 +54,9 @@ packages/contracts/src/reading/
   errors.ts             AI_RESPONSE_INVALID・TRY_LIMIT（pr1）
   explanation.ts        ExplanationPoint・ExplanationInput・Explanation・ExplanationDraft・ExplanationParseInput（pr1）
   explanation-prompt.ts buildExplanationPrompt・parseExplanationAnswer・quoteInMarkers・explanationToText（pr1）
+  fields.ts             文の欄の形（book.ts から移した。NUL の字を止める）（pr1）
   try.ts                TryCreateInput・TryUpdateInput・Try・defaultTryTime（pr1）
-  remember.ts           RememberResult（pr1）
+  remember.ts           RememberResult（pr2。Marker の remindedAt と一緒に）
   marker.ts             Book に explanation・tries を足す・Marker の remindedAt（pr2。窓口と一緒に変える）
   *.test.ts
 apps/api/src/modules/reading/
@@ -65,12 +66,14 @@ apps/api/src/modules/reading/
   remember.ts           思い出すの選び方と見せた記録（pr2）
   repository.ts         bookOf に材料とやってみることを足す・mergeBooks の引き継ぎ（pr2）
   routes.ts             7つの道を足す（pr2）
-  *.test.ts             explanation.test.ts・tries.test.ts・remember.test.ts・logging.test.ts に足す
+  *.test.ts             explain-try.test.ts（材料・やってみること・思い出す・まとめ）・logging.test.ts に足す
 apps/api/drizzle/       0029_reading_explanation_try.sql（pr1）
 apps/web/src/features/reading/
   paths.ts・routes.ts   explanation・remember の道（pr2）
   api.ts・queries.ts    窓口を呼ぶ関数（pr2）
-  links.ts              rememberPageUrl（pr2）
+  links.ts              rememberPageUrl・tryCalendarUrl（pr2）
+  clipboard.ts          文をクリップボードに写す（pr2）
+  explanation-mode.ts   説明の材料の画面の ?mode=（ai・manual・edit）（pr2）
   try-time.ts           日本時間の日付と時刻の欄 ⇄ ISO（pr2）
   ExplanationSummary.tsx 本の画面の上の材料（pr2）
   ExplanationPage.tsx   作る・直す（頼む文 → 貼る → 確かめる）（pr2）

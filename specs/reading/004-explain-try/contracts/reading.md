@@ -41,7 +41,7 @@
 
 貼り戻した AI の答えを読み取って確かめる。**残さない**（AD-20 の段階1）。
 
-- 本文：`{ "answer": "…" }`（1〜100,000字）
+- 本文：`{ "answer": "…" }`（1〜30,000字。コードポイントで数える）
 - `200`：`ExplanationDraft`（`Explanation` から `origin`・`createdAt`・`updatedAt` を除いたもの）
 - `422 AI_RESPONSE_INVALID`：形が違う。`fields` の `path` は `answer`（JSON が見つからない・読めない）か、JSON の中の場所（`points`・`points.1.text`・`tryIdeas.0` など）。文言「AI の答えを読み取れませんでした。下の理由を見て、AI に直してもらうか、貼り直してください。」
 - `404`：本がない
