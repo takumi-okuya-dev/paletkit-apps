@@ -1,4 +1,4 @@
-// 読書記録の欄の長さと数の上限（specs/reading/001-bookshelf-import・002-kindle-search・003-shelf-purchase の data-model.md・research.md）。
+// 読書記録の欄の長さと数の上限（specs/reading/001-bookshelf-import〜004-explain-try の data-model.md・research.md）。
 // DB の CHECK（apps/api/src/modules/reading/schema.ts）と同じ値。食い違いは schema.test.ts が見張る。
 // 取りこみの件数・束・ファイルの大きさは、窓口と画面だけが使う（DB には CHECK を書かない）。
 // 字はコードポイントで数える（絵文字も1字。DB の char_length と同じ）。
@@ -25,6 +25,48 @@ export const READING_MARKER_LIMITS = {
   comment: 4_000,
   /** 分かったこと（1字以上。空なら持たない。reading-002） */
   learned: 2_000,
+} as const;
+
+/** 説明の材料の上限（字と数。reading-004 の research R12）。 */
+export const READING_EXPLANATION_LIMITS = {
+  /** 見出し（1字以上） */
+  heading: 200,
+  /** 要点の説明（1字以上） */
+  pointText: 1_000,
+  /** 要点の引用（1字以上。空なら持たない） */
+  quote: 200,
+  /** 要点の位置（1字以上。空なら持たない） */
+  location: 50,
+  /** 話すときの例（1字以上） */
+  example: 2_000,
+  /** やってみることの候補（1字以上） */
+  tryIdea: 200,
+  /** 要点の数（下限） */
+  pointsMin: 3,
+  /** 要点の数（上限） */
+  pointsMax: 5,
+  /** 候補の数（下限） */
+  tryIdeasMin: 1,
+  /** 候補の数（上限） */
+  tryIdeasMax: 3,
+  /** 要点の JSON 全体の大きさ（バイト。DB の CHECK だけが使う） */
+  pointsBytes: 32_768,
+  /** 貼り戻す AI の答え（1字以上。窓口の本文の上限 100KB に、日本語〈1字3バイト〉で収まる字数） */
+  answer: 30_000,
+  /** 頼む文の長さ（これをこえる手前までマーカーを入れる。research R4） */
+  prompt: 12_000,
+  /** 頼む文で AI に頼む引用の長さ（自分で写すときの余りを残し、quote より短くする） */
+  quoteAsk: 100,
+} as const;
+
+/** やってみることの上限（字と数。reading-004 の research R6・R12）。 */
+export const READING_TRY_LIMITS = {
+  /** やってみること（1字以上） */
+  text: 200,
+  /** 結果の一言（1字以上。空なら持たない） */
+  note: 500,
+  /** 結果を待つもの（結果なしか「まだ」）の1冊の数。足すときだけ見る */
+  openPerBook: 3,
 } as const;
 
 /** 探す言葉の上限（字。reading-002 の research R5）。 */

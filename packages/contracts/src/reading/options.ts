@@ -37,6 +37,25 @@ export const READING_PURCHASE_STATUS_LABELS = {
   bought: "買った",
 } as const satisfies Record<ReadingPurchaseStatus, string>;
 
+/** やってみることの結果（PRD FR-R27。結果なしは null。not_yet は結果を待つものに数える。reading-004 の research R6）。 */
+export const READING_TRY_RESULTS = ["done", "not_yet", "dropped"] as const;
+
+/** やってみることの結果。 */
+export type ReadingTryResult = (typeof READING_TRY_RESULTS)[number];
+
+/** やってみることの結果の画面の言葉。 */
+export const READING_TRY_RESULT_LABELS = {
+  done: "やった",
+  not_yet: "まだ",
+  dropped: "やめた",
+} as const satisfies Record<ReadingTryResult, string>;
+
+/** 説明の材料を作った形（最後に残したときの形。ai は AI の貼る形、manual は自分で書いた）。 */
+export const READING_EXPLANATION_ORIGINS = ["ai", "manual"] as const;
+
+/** 説明の材料を作った形。 */
+export type ReadingExplanationOrigin = (typeof READING_EXPLANATION_ORIGINS)[number];
+
 /** 本の読む場所（いくつでも。PRD FR-R3）。 */
 export const READING_SOURCES = ["kindle", "goodnotes", "other"] as const;
 

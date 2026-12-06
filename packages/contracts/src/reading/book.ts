@@ -3,6 +3,7 @@
 // 買う所のリンクは https:// の URL だけ（reading-003 の research R6）。
 import { z } from "zod";
 import { toIsbn13 } from "./isbn.ts";
+import { optionalText, textField } from "./fields.ts";
 import { READING_BOOK_LIMITS, countChars } from "./limits.ts";
 import {
   READING_BOOK_STATUSES,
@@ -11,39 +12,6 @@ import {
   READING_PURCHASE_STATUSES,
   READING_SOURCES,
 } from "./options.ts";
-
-/**
- * 1字以上・上限までの文（前後の空白は除く）。
- * @param label 欄の名前（誤りの文に使う）
- * @param max 上限（字）
- * @returns zod の形
- */
-function textField(label: string, max: number) {
-  return z
-    .string({ error: `${label}を入れてください。` })
-    .trim()
-    .min(1, { error: `${label}を入れてください。` })
-    .refine((value) => countChars(value) <= max, {
-      error: `${label}は${max}字までにしてください。`,
-    });
-}
-
-/**
- * 任意の文（空や空白だけなら持たない＝null）。
- * @param label 欄の名前
- * @param max 上限（字）
- * @returns zod の形
- */
-function optionalText(label: string, max: number) {
-  return z
-    .string()
-    .trim()
-    .refine((value) => countChars(value) <= max, {
-      error: `${label}は${max}字までにしてください。`,
-    })
-    .transform((value) => (value === "" ? null : value))
-    .nullish();
-}
 
 /** ISBN（10桁か13桁。13桁に直す）。 */
 export const IsbnInput = z
