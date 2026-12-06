@@ -1,4 +1,4 @@
-// 読書記録の領域の表（docs/apps/reading.md・specs/reading/001-bookshelf-import/data-model.md）。reading の領域だけが読み書きする（AD-3・AD-32）。
+// 読書記録の領域の表（docs/apps/reading.md・specs/reading/001-bookshelf-import〜004-explain-try の data-model.md）。reading の領域だけが読み書きする（AD-3・AD-32）。
 // 主キーは uuid（uuidv7()）、時刻は timestamptz（docs/rules/coding.md 6-4）。表の名前は reading_ で始める（AD-15）。
 // 持ち主（使う人）の account を指す外部キーは CASCADE（AD-7・AD-19）。退会の前の手順は持たない（account と同じトランザクションで消える）。
 // マーカーは、持ち主を含む複合の外部キーで本を指し、持ち主の違う本にマーカーを付けさせない（research R11）。
@@ -16,6 +16,7 @@ import {
   foreignKey,
   index,
   integer,
+  jsonb,
   pgTable,
   text,
   unique,
@@ -140,6 +141,8 @@ export const readingMarker = pgTable(
     learned: text("learned"),
     /** 調べた時刻（learned を入れたら今、消したら null。learned と組で持つ） */
     researchedAt: timestamptz("researched_at"),
+    /** 最後に思い出す画面で見せた時刻（null は見せていない。取りこみ直しで変えない。reading-004 の research R9） */
+    remindedAt: timestamptz("reminded_at"),
     /** 消した時刻（消したマーカーは一覧に出さず、取りこみ直しでも戻さない） */
     deletedAt: timestamptz("deleted_at"),
     ...timestamps(),
@@ -173,6 +176,107 @@ export const readingMarker = pgTable(
     check(
       "reading_marker_researched_check",
       sql`(${table.learned} is null) = (${table.researchedAt} is null)`,
+    ),
+  ],
+);
+
+/** 説明の材料の要点の1つ（中身の字数は約束の ExplanationPoint で確かめる。DB は配列の数と全体の大きさだけ止める）。 */
+type ExplanationPointRow = { text: string; quote: string | null; location: string | null };
+
+/**
+ * 説明の材料（本に1つ。PRD FR-R22。reading-004 の research R1）。
+ * 要点は jsonb の配列、やってみることの候補は text[] に持つ（要点だけで探したり並べたりしないため）。
+ */
+export const readingExplanation = pgTable(
+  "reading_explanation",
+  {
+    id: primaryId(),
+    /** 本（1冊に1つ） */
+    bookId: uuid("book_id").notNull(),
+    /** 持ち主（本と同じ。消すと材料も消える） */
+    ownerAccountId: uuid("owner_account_id")
+      .notNull()
+      .references(() => accountTable.id, { onDelete: "cascade" }),
+    /** 見出し（分かりたいこと） */
+    heading: text("heading").notNull(),
+    /** 要点（3〜5個。{ text, quote, location }） */
+    points: jsonb("points").$type<ExplanationPointRow[]>().notNull(),
+    /** 話すときの例 */
+    example: text("example").notNull(),
+    /** やってみることの候補（1〜3個） */
+    tryIdeas: text("try_ideas").array().notNull(),
+    /** 作った形（ai・manual。約束の READING_EXPLANATION_ORIGINS。最後に残したときの形） */
+    origin: text("origin").notNull(),
+    ...timestamps(),
+  },
+  (table) => [
+    foreignKey({
+      name: "reading_explanation_book_fk",
+      columns: [table.bookId, table.ownerAccountId],
+      foreignColumns: [readingBook.id, readingBook.ownerAccountId],
+    }).onDelete("cascade"),
+    unique("reading_explanation_book_unique").on(table.bookId),
+    index("reading_explanation_owner_idx").on(table.ownerAccountId),
+    check(
+      "reading_explanation_heading_check",
+      sql`char_length(${table.heading}) between 1 and 200`,
+    ),
+    check(
+      "reading_explanation_points_check",
+      sql`jsonb_typeof(${table.points}) = 'array' and jsonb_array_length(${table.points}) between 3 and 5 and octet_length(${table.points}::text) <= 32768`,
+    ),
+    check(
+      "reading_explanation_example_check",
+      sql`char_length(${table.example}) between 1 and 2000`,
+    ),
+    check(
+      "reading_explanation_try_ideas_check",
+      sql`cardinality(${table.tryIdeas}) between 1 and 3`,
+    ),
+    check("reading_explanation_origin_check", sql`${table.origin} in ('ai', 'manual')`),
+  ],
+);
+
+/**
+ * やってみること（本に複数。PRD FR-R24・FR-R27。reading-004 の research R6）。
+ * 結果を待つもの（結果なしか not_yet）は1冊に3つまで。足すときに API が本の行を押さえて数える（DB では止めない）。
+ */
+export const readingTry = pgTable(
+  "reading_try",
+  {
+    id: primaryId(),
+    /** 本 */
+    bookId: uuid("book_id").notNull(),
+    /** 持ち主（本と同じ。消すとやってみることも消える） */
+    ownerAccountId: uuid("owner_account_id")
+      .notNull()
+      .references(() => accountTable.id, { onDelete: "cascade" }),
+    /** やってみること */
+    text: text("text").notNull(),
+    /** 予定の日時 */
+    scheduledAt: timestamptz("scheduled_at").notNull(),
+    /** 結果（null・done・not_yet・dropped。約束の READING_TRY_RESULTS） */
+    result: text("result"),
+    /** 結果の一言（結果があるときだけ） */
+    resultNote: text("result_note"),
+    /** 結果を残した時刻（結果と組で持つ） */
+    resultAt: timestamptz("result_at"),
+    ...timestamps(),
+  },
+  (table) => [
+    foreignKey({
+      name: "reading_try_book_fk",
+      columns: [table.bookId, table.ownerAccountId],
+      foreignColumns: [readingBook.id, readingBook.ownerAccountId],
+    }).onDelete("cascade"),
+    index("reading_try_book_scheduled_idx").on(table.bookId, table.scheduledAt),
+    index("reading_try_owner_idx").on(table.ownerAccountId),
+    check("reading_try_text_check", sql`char_length(${table.text}) between 1 and 200`),
+    check("reading_try_result_value_check", sql`${table.result} in ('done', 'not_yet', 'dropped')`),
+    check("reading_try_result_check", sql`(${table.result} is null) = (${table.resultAt} is null)`),
+    check(
+      "reading_try_note_check",
+      sql`${table.resultNote} is null or (${table.result} is not null and char_length(${table.resultNote}) between 1 and 500)`,
     ),
   ],
 );

@@ -2,9 +2,11 @@
 import { describe, expect, it } from "vitest";
 import {
   READING_BOOK_LIMITS,
+  READING_EXPLANATION_LIMITS,
   READING_IMPORT_LIMITS,
   READING_MARKER_LIMITS,
   READING_SEARCH_LIMITS,
+  READING_TRY_LIMITS,
   countChars,
 } from "./index.ts";
 
@@ -29,5 +31,22 @@ describe("読書記録の上限", () => {
       batchBytes: 92_160,
       fileBytes: 314_572_800,
     });
+    expect(READING_EXPLANATION_LIMITS).toEqual({
+      heading: 200,
+      pointText: 1_000,
+      quote: 200,
+      location: 50,
+      example: 2_000,
+      tryIdea: 200,
+      pointsMin: 3,
+      pointsMax: 5,
+      tryIdeasMin: 1,
+      tryIdeasMax: 3,
+      pointsBytes: 32_768,
+      answer: 30_000,
+      prompt: 12_000,
+      quoteAsk: 100,
+    });
+    expect(READING_TRY_LIMITS).toEqual({ text: 200, note: 500, openPerBook: 3 });
   });
 });

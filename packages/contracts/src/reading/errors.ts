@@ -23,4 +23,21 @@ export const READING_ERRORS = {
     status: 422,
     message: "同じ本にはまとめられません。まとめる先に、ほかの本を選んでください。",
   },
+  /**
+   * 貼り戻した AI の答えが決めた形でない（AD-20 の段階1。どこが違うかは fields に入れる）。
+   * code は AD-20 で決めた名前。土台の code には足さず、読書記録の中に持つ（reading-004 の research R2）。
+   */
+  AI_RESPONSE_INVALID: {
+    code: "AI_RESPONSE_INVALID",
+    status: 422,
+    message:
+      "AI の答えを読み取れませんでした。下の理由を見て、AI に直してもらうか、貼り直してください。",
+  },
+  /** 結果を待つやってみることが、1冊にもう3つある（reading-004 の research R6） */
+  TRY_LIMIT: {
+    code: "READING_TRY_LIMIT",
+    status: 422,
+    message:
+      "結果を待つやってみることは、1冊に3つまでです。先にどれかの結果を残すか、消してください。",
+  },
 } as const;

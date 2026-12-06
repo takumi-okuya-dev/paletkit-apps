@@ -1,6 +1,6 @@
 # 読書記録（reading）の地図
 
-2026-11-28 作成（reading-001 pr1：表とアプリの登録。pr2：窓口・画面・取りこみ。決めた理由は [specs/reading/001-bookshelf-import/research.md](../../specs/reading/001-bookshelf-import/research.md)）。2026-11-29 に reading-002（Kindle の取りこみ・探す・あとで調べる。[research](../../specs/reading/002-kindle-search/research.md)）を足した。同じ日に reading-003（本の状態を5つ・本棚の絞りこみ・買ったかどうかと買う所のリンク。[research](../../specs/reading/003-shelf-purchase/research.md)）を足した。
+2026-11-28 作成（reading-001 pr1：表とアプリの登録。pr2：窓口・画面・取りこみ。決めた理由は [specs/reading/001-bookshelf-import/research.md](../../specs/reading/001-bookshelf-import/research.md)）。2026-11-29 に reading-002（Kindle の取りこみ・探す・あとで調べる。[research](../../specs/reading/002-kindle-search/research.md)）を足した。同じ日に reading-003（本の状態を5つ・本棚の絞りこみ・買ったかどうかと買う所のリンク。[research](../../specs/reading/003-shelf-purchase/research.md)）を足した。2026-12-06 に reading-004 の pr1（説明の材料・やってみることの表と、マーカーの見せた時刻の列。[research](../../specs/reading/004-explain-try/research.md)）を足した（窓口と画面は pr2）。
 
 読書記録（key `reading`）の1つの領域（構成の決めごと AD-32〜AD-34）。
 
@@ -25,7 +25,9 @@
 | 表 | 列 | 決まり |
 |---|---|---|
 | `reading_book` | `id`・`owner_account_id`・`title`・`author`・`isbn`・`cover_url`・`catalog_source`・`want`・`status`・`purchase_status`・`purchase_url`・`sources`・`last_imported_at`・`created_at`・`updated_at` | 本（最上位の記録）。長さの CHECK は約束の `READING_BOOK_LIMITS` と同じ（`char_length`。コードポイントで数える）。`isbn` は13桁の数字。`cover_url` は `https://cover.openbd.jp/` で始まるものだけ（AD-33）。`catalog_source` は `ndl`・`openbd`・`manual`（作ったあと変えない）。`status` は `reading`（読んでいる途中）・`to_read`（これから読む）・`interested`（気になる）・`finished`（読んだ）・`dropped`（やめた）（reading-003 で5つにした。前からある3つの値は変えず、画面の言葉だけを変えた）。`purchase_status` は `none`・`planned`・`bought`（買ったかどうか。既定 `none`。状態とは別の軸）。`purchase_url` は null か `https://` で始まる2,000字まで（利用者が貼った買う所のリンク。ログに出さない）。`sources` は `kindle`・`goodnotes`・`other` の中で3つまで（重なりは約束で止める）。一意 `(id, owner_account_id)`（マーカーの複合の外部キーが指す）。索引 `(owner_account_id, status, last_imported_at desc nulls last, created_at desc)`（本棚の並び） |
-| `reading_marker` | `id`・`book_id`・`owner_account_id`・`source`・`chapter`・`page`・`location`・`position`・`text`・`comment`・`comment_edited`・`question`・`question_edited`・`dedupe_key`・`learned`・`researched_at`・`deleted_at`・`created_at`・`updated_at` | マーカー（コメントだけのものもある。`text` が空なら `comment` が要る）。`source` は `goodnotes`・`kindle`・`paste`。`position` は本の中の並びの番号。`dedupe_key` は重なりを見分ける鍵（そろえた文とページか位置の SHA-256 の16進64字。API が作る）で、一意 `(book_id, dedupe_key)`。`comment_edited`・`question_edited` は、読書記録で直したものを取りこみ直しで上書きしないための印。消したマーカーは `deleted_at` を入れて残す（取りこみ直しで戻さない）。`learned` は分かったこと（null か 1〜2,000字）、`researched_at` は調べた時刻で、2つは組で持つ（どちらかだけは入らない。取りこみ直しで変えない）。`(book_id, owner_account_id)` の複合の外部キーで、持ち主の違う本にマーカーを付けさせない。索引 `(book_id, deleted_at, position)`・`owner_account_id`・`(owner_account_id, question, researched_at)` |
+| `reading_marker` | `id`・`book_id`・`owner_account_id`・`source`・`chapter`・`page`・`location`・`position`・`text`・`comment`・`comment_edited`・`question`・`question_edited`・`dedupe_key`・`learned`・`researched_at`・`deleted_at`・`created_at`・`updated_at` | マーカー（コメントだけのものもある。`text` が空なら `comment` が要る）。`source` は `goodnotes`・`kindle`・`paste`。`position` は本の中の並びの番号。`dedupe_key` は重なりを見分ける鍵（そろえた文とページか位置の SHA-256 の16進64字。API が作る）で、一意 `(book_id, dedupe_key)`。`comment_edited`・`question_edited` は、読書記録で直したものを取りこみ直しで上書きしないための印。消したマーカーは `deleted_at` を入れて残す（取りこみ直しで戻さない）。`learned` は分かったこと（null か 1〜2,000字）、`researched_at` は調べた時刻で、2つは組で持つ（どちらかだけは入らない。取りこみ直しで変えない）。`reminded_at` は最後に思い出す画面で見せた時刻（null は見せていない。reading-004。取りこみ直しで変えない）。`(book_id, owner_account_id)` の複合の外部キーで、持ち主の違う本にマーカーを付けさせない。索引 `(book_id, deleted_at, position)`・`owner_account_id`・`(owner_account_id, question, researched_at)` |
+| `reading_explanation` | `id`・`book_id`・`owner_account_id`・`heading`・`points`・`example`・`try_ideas`・`origin`・`created_at`・`updated_at` | 説明の材料（reading-004。本に1つ：一意 `book_id`）。`heading` は1〜200字、`example` は1〜2,000字。`points` は jsonb の配列で3〜5個・全体 32KB まで（中身 `{ text, quote, location }` の字数は約束の `ExplanationPoint` で止める）。`try_ideas` は1〜3個（字数は約束で止める）。`origin` は `ai`・`manual`（最後に残したときの形）。`(book_id, owner_account_id)` の複合の外部キーで本を指す（CASCADE）。中身はログに出さない |
+| `reading_try` | `id`・`book_id`・`owner_account_id`・`text`・`scheduled_at`・`result`・`result_note`・`result_at`・`created_at`・`updated_at` | やってみること（reading-004）。`text` は1〜200字。`result` は null（まだ残していない）・`done`・`not_yet`・`dropped`。`result` と `result_at` は組。`result_note` は結果があるときだけ1〜500字。結果を待つもの（null か `not_yet`）は1冊に3つまで（足すときに API が数える。DB では止めない）。複合の外部キーで本を指す（CASCADE）。索引 `(book_id, scheduled_at)`・`owner_account_id`。文と一言はログに出さない |
 
 消し方：
 
@@ -33,6 +35,7 @@
 |---|---|
 | `reading_book.owner_account_id`・`reading_marker.owner_account_id` | `CASCADE`（使う人のデータ。退会で消える） |
 | `reading_marker` の本への複合の外部キー | `CASCADE`（本を消すと、マーカーも消える） |
+| `reading_explanation`・`reading_try` の本への複合の外部キーと `owner_account_id` | `CASCADE`（本を消す・退会で消える。reading-004） |
 
 ## 3. 窓口
 

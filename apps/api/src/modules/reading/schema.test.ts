@@ -1,4 +1,4 @@
-// 読書記録の表の結合のテスト（本物の PostgreSQL・specs/reading/001-bookshelf-import・002-kindle-search の data-model.md）：長さの CHECK と約束の上限が
+// 読書記録の表の結合のテスト（本物の PostgreSQL・specs/reading/001-bookshelf-import〜004-explain-try の data-model.md）：長さの CHECK と約束の上限が
 // 食い違わない・選択肢と形（ISBN・書影の URL・ページ・鍵）・一意（本と鍵）・持ち主の違う本にマーカーを付けられない・消し方。
 // 窓口はまだないので、表に直に書いて確かめる（pr1。窓口は pr2）。
 import "@hono/zod-openapi";
@@ -6,10 +6,14 @@ import {
   READING_BOOK_LIMITS,
   READING_BOOK_STATUSES,
   READING_CATALOG_SOURCES,
+  READING_EXPLANATION_LIMITS,
+  READING_EXPLANATION_ORIGINS,
   READING_MARKER_LIMITS,
   READING_MARKER_SOURCES,
   READING_PURCHASE_STATUSES,
   READING_SOURCES,
+  READING_TRY_LIMITS,
+  READING_TRY_RESULTS,
 } from "@workspace/contracts/reading";
 import { beforeEach, describe, expect, it } from "vitest";
 import { buildApp, testConfig } from "../../../test/helpers/app.ts";
@@ -23,6 +27,9 @@ const database = useTestDatabase();
 const UNIQUE = "23505";
 const FOREIGN_KEY = "23503";
 const CHECK = "23514";
+
+/** このテストが直に書く表の名前。 */
+type Table = "reading_book" | "reading_marker" | "reading_explanation" | "reading_try";
 
 /** 見本の鍵（64字の16進）。 */
 const KEY_A = "a".repeat(64);
@@ -55,10 +62,7 @@ describe("読書記録の表", () => {
    * @param row 列の値
    * @returns 足した行の ID
    */
-  async function insert(
-    table: "reading_book" | "reading_marker",
-    row: Record<string, unknown>,
-  ): Promise<string> {
+  async function insert(table: Table, row: Record<string, unknown>): Promise<string> {
     const columns = Object.keys(row);
     const result = await database.pool.query<{ id: string }>(
       `INSERT INTO ${table} (${columns.join(", ")}) VALUES (${columns.map((_, i) => `$${i + 1}`).join(", ")}) RETURNING id`,
@@ -105,11 +109,49 @@ describe("読書記録の表", () => {
   }
 
   /**
+   * 説明の材料を足す。
+   * @param bookId 本
+   * @param values 列の値（足りない列は見本）
+   * @returns 足した行の ID
+   */
+  async function insertExplanation(
+    bookId: string,
+    values: Record<string, unknown> = {},
+  ): Promise<string> {
+    return insert("reading_explanation", {
+      book_id: bookId,
+      owner_account_id: ownerId,
+      heading: "見出し",
+      points: JSON.stringify([{ text: "要点1" }, { text: "要点2" }, { text: "要点3" }]),
+      example: "話すときの例",
+      try_ideas: ["朝の会議で結論から話す"],
+      origin: "ai",
+      ...values,
+    });
+  }
+
+  /**
+   * やってみることを足す。
+   * @param bookId 本
+   * @param values 列の値（足りない列は見本）
+   * @returns 足した行の ID
+   */
+  async function insertTry(bookId: string, values: Record<string, unknown> = {}): Promise<string> {
+    return insert("reading_try", {
+      book_id: bookId,
+      owner_account_id: ownerId,
+      text: "朝の会議で結論から話す",
+      scheduled_at: "2026-12-20T03:00:00Z",
+      ...values,
+    });
+  }
+
+  /**
    * 表の行の数を数える。
    * @param table 表の名前（このテストの中の決まった名前だけ）
    * @returns 行の数
    */
-  async function count(table: "reading_book" | "reading_marker"): Promise<number> {
+  async function count(table: Table): Promise<number> {
     const result = await database.pool.query<{ n: number }>(
       `SELECT count(*)::int AS n FROM ${table}`,
     );
@@ -282,5 +324,135 @@ describe("読書記録の表", () => {
     expect(await count("reading_marker")).toBe(0);
     const left = await database.pool.query<{ id: string }>("SELECT id FROM reading_book");
     expect(left.rows.map((row) => row.id)).toEqual([kept]);
+  });
+
+  it("説明の材料は1冊に1つで、持ち主の違う本には付けられない（reading-004）", async () => {
+    const bookId = await insertBook();
+    await insertExplanation(bookId);
+    await expectRejected(() => insertExplanation(bookId), UNIQUE);
+    const othersBook = await insertBook({ owner_account_id: otherId });
+    await expectRejected(() => insertExplanation(othersBook), FOREIGN_KEY);
+  });
+
+  it("説明の材料の字数・要点の数・候補の数・作った形は約束と同じ（reading-004）", async () => {
+    const limits = READING_EXPLANATION_LIMITS;
+    const cases: [string, number][] = [
+      ["heading", limits.heading],
+      ["example", limits.example],
+    ];
+    for (const [column, limit] of cases) {
+      await insertExplanation(await insertBook(), { [column]: "📚".repeat(limit) });
+      await expectRejected(
+        async () => insertExplanation(await insertBook(), { [column]: "📚".repeat(limit + 1) }),
+        CHECK,
+      );
+      await expectRejected(
+        async () => insertExplanation(await insertBook(), { [column]: "" }),
+        CHECK,
+      );
+    }
+    const point = { text: "要点" };
+    for (const size of [limits.pointsMin, limits.pointsMax]) {
+      await insertExplanation(await insertBook(), {
+        points: JSON.stringify(Array(size).fill(point)),
+      });
+    }
+    for (const size of [limits.pointsMin - 1, limits.pointsMax + 1]) {
+      await expectRejected(
+        async () =>
+          insertExplanation(await insertBook(), {
+            points: JSON.stringify(Array(size).fill(point)),
+          }),
+        CHECK,
+      );
+    }
+    await expectRejected(
+      async () => insertExplanation(await insertBook(), { points: JSON.stringify({ a: 1 }) }),
+      CHECK,
+    );
+    await expectRejected(
+      async () =>
+        insertExplanation(await insertBook(), {
+          points: JSON.stringify(Array(3).fill({ text: "あ".repeat(limits.pointsBytes) })),
+        }),
+      CHECK,
+    );
+    for (const size of [limits.tryIdeasMin, limits.tryIdeasMax]) {
+      await insertExplanation(await insertBook(), { try_ideas: Array(size).fill("候補") });
+    }
+    for (const size of [limits.tryIdeasMin - 1, limits.tryIdeasMax + 1]) {
+      await expectRejected(
+        async () => insertExplanation(await insertBook(), { try_ideas: Array(size).fill("候補") }),
+        CHECK,
+      );
+    }
+    for (const origin of READING_EXPLANATION_ORIGINS) {
+      await insertExplanation(await insertBook(), { origin });
+    }
+    await expectRejected(
+      async () => insertExplanation(await insertBook(), { origin: "api" }),
+      CHECK,
+    );
+  });
+
+  it("やってみることの字数・結果・結果の時刻と一言の組（reading-004）", async () => {
+    const bookId = await insertBook();
+    const now = new Date().toISOString();
+    await insertTry(bookId, { text: "📚".repeat(READING_TRY_LIMITS.text) });
+    await expectRejected(
+      () => insertTry(bookId, { text: "📚".repeat(READING_TRY_LIMITS.text + 1) }),
+      CHECK,
+    );
+    await expectRejected(() => insertTry(bookId, { text: "" }), CHECK);
+    for (const result of READING_TRY_RESULTS) await insertTry(bookId, { result, result_at: now });
+    await expectRejected(() => insertTry(bookId, { result: "later", result_at: now }), CHECK);
+    await expectRejected(() => insertTry(bookId, { result: "done" }), CHECK);
+    await expectRejected(() => insertTry(bookId, { result_at: now }), CHECK);
+    await insertTry(bookId, {
+      result: "done",
+      result_at: now,
+      result_note: "📚".repeat(READING_TRY_LIMITS.note),
+    });
+    await expectRejected(
+      () =>
+        insertTry(bookId, {
+          result: "done",
+          result_at: now,
+          result_note: "📚".repeat(READING_TRY_LIMITS.note + 1),
+        }),
+      CHECK,
+    );
+    await expectRejected(
+      () => insertTry(bookId, { result: "done", result_at: now, result_note: "" }),
+      CHECK,
+    );
+    await expectRejected(() => insertTry(bookId, { result_note: "結果なしの一言" }), CHECK);
+    const othersBook = await insertBook({ owner_account_id: otherId });
+    await expectRejected(() => insertTry(othersBook), FOREIGN_KEY);
+  });
+
+  it("マーカーの見せた時刻は既定で null（reading-004）", async () => {
+    const markerId = await insertMarker(await insertBook());
+    const result = await database.pool.query<{ reminded_at: Date | null }>(
+      "SELECT reminded_at FROM reading_marker WHERE id = $1",
+      [markerId],
+    );
+    expect(result.rows[0]?.reminded_at).toBeNull();
+  });
+
+  it("本を消すと説明の材料とやってみることも消え、account を消しても消える（reading-004）", async () => {
+    const bookId = await insertBook();
+    await insertExplanation(bookId);
+    await insertTry(bookId);
+    await database.pool.query("DELETE FROM reading_book WHERE id = $1", [bookId]);
+    expect(await count("reading_explanation")).toBe(0);
+    expect(await count("reading_try")).toBe(0);
+
+    const ownBook = await insertBook();
+    await insertExplanation(ownBook);
+    await insertTry(ownBook);
+    await database.pool.query("DELETE FROM account WHERE id = $1", [ownerId]);
+    expect(await count("reading_explanation")).toBe(0);
+    expect(await count("reading_try")).toBe(0);
   });
 });
