@@ -42,6 +42,10 @@ export const E2E_JOB_TRIGGER_SECRET = "e2e-job-trigger".padEnd(40, "0");
 const E2E_TOKEN_KEY_RING = JSON.stringify({
   "1": Buffer.alloc(32, 7).toString("base64"),
 });
+/** E2E の人物メモの中身を包む鍵の束（テストだけの値。トークンの鍵と別のバイトから作る。AD-35）。 */
+const E2E_PERSON_KEY_RING = JSON.stringify({
+  "1": Buffer.alloc(32, 8).toString("base64"),
+});
 
 /** E2E の Meta のアプリの ID（テストだけの値。threads-010）。 */
 export const E2E_THREADS_APP_ID = "1234567890";
@@ -87,6 +91,9 @@ export const E2E_ENV: Record<string, string> = {
   TOKEN_ENCRYPTION_KEYS: E2E_TOKEN_KEY_RING,
   TOKEN_ENCRYPTION_KEY_VERSION: "1",
   JOB_TRIGGER_SECRET: E2E_JOB_TRIGGER_SECRET,
+  // 人物メモの中身を包む鍵（AD-35）：テストだけの鍵
+  PERSON_ENCRYPTION_KEYS: E2E_PERSON_KEY_RING,
+  PERSON_ENCRYPTION_KEY_VERSION: "1",
   // アプリの Meta のアプリ（threads-010）：テストだけの値。偽の Threads の認可の画面と Webhook の署名に使う
   THREADS_APP_ID: E2E_THREADS_APP_ID,
   THREADS_APP_SECRET: E2E_THREADS_APP_SECRET,

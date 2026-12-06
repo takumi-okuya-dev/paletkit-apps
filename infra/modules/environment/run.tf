@@ -28,9 +28,11 @@ locals {
     local.shared_secrets_enabled ? { TOKEN_ENCRYPTION_KEY_VERSION = tostring(var.threads_token_key_version) } : {},
     local.threads_oauth ? { THREADS_APP_ID = var.threads_app_id, DOMAIN_FEATURES = "threads.oauth" } : {},
     var.booking_enabled ? { NOTIFY_MODE = var.booking_notify_mode } : {},
+    var.person_encryption_enabled ? { PERSON_ENCRYPTION_KEY_VERSION = tostring(var.person_encryption_key_version) } : {},
   )
 
-  # 秘密の参照（環境の値の名前 → Secret Manager の秘密の名前）。許可リストは送り方が allowlist のときだけ読む
+  # 秘密の参照（環境の値の名前 → Secret Manager の秘密の名前）。許可リストは送り方が allowlist のときだけ読む。
+  # 人物メモの鍵の束（AD-35）はサービスにだけ渡す（下の migrate の job は DATABASE_URL だけを読む）
   secret_env = merge(
     { DATABASE_URL = google_secret_manager_secret.database_url.secret_id },
     local.shared_secrets_enabled ? {
@@ -39,6 +41,7 @@ locals {
     } : {},
     local.threads_oauth ? { THREADS_APP_SECRET = google_secret_manager_secret.threads_app_secret[0].secret_id } : {},
     var.booking_notify_mode == "allowlist" ? { NOTIFY_ALLOWLIST = google_secret_manager_secret.notify_allowlist[0].secret_id } : {},
+    var.person_encryption_enabled ? { PERSON_ENCRYPTION_KEYS = google_secret_manager_secret.person_keys.secret_id } : {},
   )
 }
 
@@ -138,6 +141,7 @@ resource "google_cloud_run_v2_service" "app" {
     google_secret_manager_secret_version.job_trigger,
     google_secret_manager_secret_iam_member.runtime_threads_app_secret,
     google_secret_manager_secret_iam_member.runtime_notify_allowlist,
+    google_secret_manager_secret_iam_member.runtime_person_keys,
   ]
 }
 

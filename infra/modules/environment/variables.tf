@@ -180,3 +180,18 @@ variable "booking_notify_mode" {
     error_message = "booking_notify_mode を off 以外にするときは、booking_enabled も true にしてください。"
   }
 }
+
+variable "person_encryption_enabled" {
+  type        = bool
+  description = "人物メモの中身を包む鍵の束（PERSON_ENCRYPTION_KEYS。AD-35）を読む権限と、Cloud Run のサービスの設定を足すか（入れ物はいつも作る。DB の変更の job には渡さない）"
+}
+
+variable "person_encryption_key_version" {
+  type        = number
+  description = "人物メモの中身を包む今の鍵の版（PERSON_ENCRYPTION_KEY_VERSION。鍵の束の JSON にある版）"
+
+  validation {
+    condition     = var.person_encryption_key_version >= 1 && floor(var.person_encryption_key_version) == var.person_encryption_key_version
+    error_message = "person_encryption_key_version は1以上の整数にしてください。"
+  }
+}

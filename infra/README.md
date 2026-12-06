@@ -22,7 +22,7 @@
 | `scheduler.tf` | 毎日0時に DB を止め、8時に動かす（日本時間。本番とステージングの両方が止まる） |
 | `budget.tf` | 請求の予算（月2,000円・50%と100%でメール） |
 | `environments.tf` | 本番（`suite`。2台 × DB の接続5本）とステージング（`suite-stg`。1台 × 3本。`staging` が null なら作らない）を、同じ部品で作る |
-| `modules/environment/` | 環境ごとの部品：コンテナのイメージの置き場所（古いものを自動で消す）・DB と DB の利用者・秘密の値（DB の接続先・鍵の束・合言葉・Meta のアプリの秘密・知らせの許可リスト）・身分と権限（Cloud Run の身分・デプロイの身分）・Cloud Run のサービスと DB の変更を当てる job・共通の定期の仕事（`<name>-jobs-tick`。Threads か予約が入のときだけ） |
+| `modules/environment/` | 環境ごとの部品：コンテナのイメージの置き場所（古いものを自動で消す）・DB と DB の利用者・秘密の値（DB の接続先・鍵の束〈トークン・人物メモ〉・合言葉・Meta のアプリの秘密・知らせの許可リスト）・身分と権限（Cloud Run の身分・デプロイの身分）・Cloud Run のサービスと DB の変更を当てる job・共通の定期の仕事（`<name>-jobs-tick`。Threads か予約が入のときだけ） |
 | `tests/plan.tftest.hcl` | GCP につながずに組み上がりを確かめる試し（`terraform test`。模擬のプロバイダを使う） |
 
 Terraform は**手元から**流す（GitHub Actions からは流さない）。GitHub Actions が変えるのはイメージだけで、ほかの設定（台数・環境の値・権限）は Terraform だけが変える。
@@ -237,3 +237,29 @@ Cloud SQL は `prevent_destroy`・`deletion_protection`・`deletion_protection_e
   - LINE のミニアプリ（LIFF）は環境ごとに別（4章）。Meta のアプリの戻り先 URL も、環境ごとに登録する。
 - 別のプロジェクトに分けるとき（構成 C）：移した先のプロジェクトで、共通の資源（`network.tf`・`cloud_sql.tf`・`wif.tf` にあたるもの）を作り、同じ部品 `modules/environment` を呼ぶ（state も別にする）。そのあと、上の「ステージングを消すとき」の手順で、この state から `module.staging` を外す。データを移すときは、ステージングの DB を書き出して入れ直す。
 
+
+## 12. 人物メモの中身の鍵を入れる（AD-35）
+
+人物メモの中身は、使う人ごとのデータの鍵で包み、そのデータの鍵を、この鍵の束（`PERSON_ENCRYPTION_KEYS`）で包む。既定は切（`person_encryption_enabled = false`）。切のときは、人物メモの窓口だけが 503（`PERSON_ENCRYPTION_UNAVAILABLE`）を返し、ほかのアプリは動く。人物メモの暗号の仕様（person-003）を出す前に、入にする。
+
+- トークンの鍵（9章）とは**別の秘密・別の値**にする（同じ鍵を入れると起動しない）。環境ごとにも別の値にする（ステージングの鍵で本番のメモを開けないように）。秘密の名前は `suite-person-encryption-keys`（ステージングは `suite-stg-person-encryption-keys`）。
+- 秘密の入れ物は、入・切にかかわらず作る。**切に戻しても入れ物と版は消えない**（入・切で変わるのは、読む権限と Cloud Run の設定だけ）。
+- **鍵の束をなくすと、人物メモはすべて開けなくなる**（戻す方法はない）。Secret Manager の秘密・版を消さない・無効にしない。環境を消す（11章）と、その環境の鍵の束も消える。
+- 鍵は人が手元で作って版を足す。ファイル・履歴・リポジトリ・手元の `.env` に残さない。
+- Cloud Run のサービスにだけ設定として渡し、DB の変更を当てる job には渡さない。ただし job はサービスと同じ身分（`<name>-run`）なので、権限の上では読める（job のコードに鍵を読む処理を置かない）。
+- 鍵の値を持てる人（プロジェクトのオーナーなど）は、メモの中身を戻せる立場になる。人物メモの中身を戻す道具・手順は作らない（規約とプライバシーポリシーで、運営者は中身を扱わないと書く。PRD 人物メモ 7.3）。
+
+1. apply して、秘密の入れ物を作る（`person_encryption_enabled` は切のまま。Cloud Run は変わらない）。
+2. 鍵の束を作って版を足す（手元で作り、ファイルや履歴に残さない）：
+
+   ```bash
+   printf '{"1":"%s"}' "$(openssl rand -base64 32)" | \
+     gcloud secrets versions add suite-person-encryption-keys --data-file=-
+   ```
+
+3. `terraform.tfvars` の `production = { … }`（ステージングは `staging = { … }`）の中で `person_encryption_enabled = true` にして apply する（読む権限と、Cloud Run の設定 `PERSON_ENCRYPTION_KEYS`・`PERSON_ENCRYPTION_KEY_VERSION` が足される）。鍵の束に版がない間に入にすると、Cloud Run の新しい版が立ち上がらない。
+4. 鍵を替えるとき（**2回のデプロイに分ける**。新しい版を知らない古い台が、新しい版で包んだデータの鍵を開けられなくならないように）：
+   1. 今の鍵を残したまま、新しい鍵を足した JSON（`{"1":"<古い鍵>","2":"<新しい鍵>"}`）を、秘密の新しい版として足す。`person_encryption_key_version` は前のまま。
+   2. デプロイ（GitHub Actions の `deploy`）を1回流す。秘密は台が立ち上がるときに読むので、版を足しただけでは動いている台は古い束のまま（apply は何も変えない）。新しい Cloud Run の版がすべての流れを受け、古い版の台がなくなったことを確かめる。
+   3. `person_encryption_key_version = 2` にして apply する。包み直すのはデータの鍵だけで、メモは包み直さない（使う人の要求と、定期の仕事の中で包み直す）。
+   4. 古い鍵は、定期の仕事のログで古い版のデータの鍵が0件になってから外す（その前に外すと、そのメモは開けなくなる）。

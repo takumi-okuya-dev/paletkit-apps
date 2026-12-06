@@ -14,6 +14,11 @@
 #     （state のバケットは非公開。Cloud Scheduler の見出しは秘密の参照を使えないため）
 #   - THREADS_APP_SECRET：Meta のアプリの秘密の値（threads-010）。入れ物だけを作り、値は手で版を足す
 #   - NOTIFY_ALLOWLIST：予約の知らせの許可リスト（AD-24）。入れ物だけを作り、値は手で版を足す（README の 10）
+#
+# 人物メモの秘密（AD-35）：
+#   - PERSON_ENCRYPTION_KEYS：人物メモの中身（使う人ごとのデータの鍵）を包む鍵の束。トークンの鍵と別の秘密・別の値にし、
+#     環境ごとに別の鍵にする。Terraform は入れ物だけを（入・切にかかわらず）作り、値は手で版を足す（README の 12。state に残さないため）。
+#     Cloud Run のサービスにだけ渡し、DB の変更の job には渡さない
 
 ephemeral "random_password" "db" {
   length = 32
@@ -109,6 +114,21 @@ resource "google_secret_manager_secret" "threads_app_secret" {
 resource "google_secret_manager_secret" "notify_allowlist" {
   count     = var.booking_enabled ? 1 : 0
   secret_id = "${var.name}-notify-allowlist"
+
+  replication {
+    user_managed {
+      replicas {
+        location = var.region
+      }
+    }
+  }
+}
+
+# 入れ物は入・切にかかわらず作る（切に戻しても、手で入れた鍵の束を消さない。消すと版もすべて消え、メモは二度と開けない）。
+# 入・切（person_encryption_enabled）で変わるのは、読む権限と Cloud Run の設定だけ
+resource "google_secret_manager_secret" "person_keys" {
+  secret_id = "${var.name}-person-encryption-keys"
+  labels    = local.labels
 
   replication {
     user_managed {

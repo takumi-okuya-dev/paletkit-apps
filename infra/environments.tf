@@ -47,19 +47,21 @@ module "production" {
   placeholder_service_image   = local.environment_shared.placeholder_service_image
   placeholder_job_image       = local.environment_shared.placeholder_job_image
 
-  deletion_protection       = var.production.deletion_protection
-  web_url                   = var.production.web_url
-  app_name                  = var.production.app_name
-  line_channel_ids          = var.production.line_channel_ids
-  organizer_line_user_id    = var.production.organizer_line_user_id
-  open_chat_url             = var.production.open_chat_url
-  db_password_version       = var.production.db_password_version
-  threads_enabled           = var.production.threads_enabled
-  threads_token_key_version = var.production.threads_token_key_version
-  threads_oauth_enabled     = var.production.threads_oauth_enabled
-  threads_app_id            = var.production.threads_app_id
-  booking_enabled           = var.production.booking_enabled
-  booking_notify_mode       = var.production.booking_notify_mode
+  deletion_protection           = var.production.deletion_protection
+  web_url                       = var.production.web_url
+  app_name                      = var.production.app_name
+  line_channel_ids              = var.production.line_channel_ids
+  organizer_line_user_id        = var.production.organizer_line_user_id
+  open_chat_url                 = var.production.open_chat_url
+  db_password_version           = var.production.db_password_version
+  threads_enabled               = var.production.threads_enabled
+  threads_token_key_version     = var.production.threads_token_key_version
+  threads_oauth_enabled         = var.production.threads_oauth_enabled
+  threads_app_id                = var.production.threads_app_id
+  booking_enabled               = var.production.booking_enabled
+  person_encryption_enabled     = var.production.person_encryption_enabled
+  person_encryption_key_version = var.production.person_encryption_key_version
+  booking_notify_mode           = var.production.booking_notify_mode
 
   depends_on = [google_project_service.apis]
 }
@@ -86,19 +88,21 @@ module "staging" {
   placeholder_service_image   = local.environment_shared.placeholder_service_image
   placeholder_job_image       = local.environment_shared.placeholder_job_image
 
-  deletion_protection       = var.staging.deletion_protection
-  web_url                   = var.staging.web_url
-  app_name                  = var.staging.app_name
-  line_channel_ids          = var.staging.line_channel_ids
-  organizer_line_user_id    = var.staging.organizer_line_user_id
-  open_chat_url             = var.staging.open_chat_url
-  db_password_version       = var.staging.db_password_version
-  threads_enabled           = var.staging.threads_enabled
-  threads_token_key_version = var.staging.threads_token_key_version
-  threads_oauth_enabled     = var.staging.threads_oauth_enabled
-  threads_app_id            = var.staging.threads_app_id
-  booking_enabled           = var.staging.booking_enabled
-  booking_notify_mode       = var.staging.booking_notify_mode
+  deletion_protection           = var.staging.deletion_protection
+  web_url                       = var.staging.web_url
+  app_name                      = var.staging.app_name
+  line_channel_ids              = var.staging.line_channel_ids
+  organizer_line_user_id        = var.staging.organizer_line_user_id
+  open_chat_url                 = var.staging.open_chat_url
+  db_password_version           = var.staging.db_password_version
+  threads_enabled               = var.staging.threads_enabled
+  threads_token_key_version     = var.staging.threads_token_key_version
+  threads_oauth_enabled         = var.staging.threads_oauth_enabled
+  threads_app_id                = var.staging.threads_app_id
+  booking_enabled               = var.staging.booking_enabled
+  person_encryption_enabled     = var.staging.person_encryption_enabled
+  person_encryption_key_version = var.staging.person_encryption_key_version
+  booking_notify_mode           = var.staging.booking_notify_mode
 
   depends_on = [google_project_service.apis]
 }

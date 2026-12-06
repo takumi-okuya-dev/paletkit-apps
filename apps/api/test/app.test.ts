@@ -17,10 +17,14 @@ import {
   PUBLIC_READ_RATE_LIMIT,
   collectEventLinkRestrictions,
   collectPublicReadPaths,
+  collectScheduledJobs,
   isPublicReadPath,
   orderWithdrawalSteps,
+  routeDepsFor,
   toFieldErrors,
 } from "../src/app.ts";
+import { createSecretBox } from "@workspace/secret-box";
+import type { SecretBox } from "@workspace/secret-box";
 import type { AppEnv, DomainModule, DomainRouteDeps } from "../src/app.ts";
 import { TEST_ORIGIN, buildApp, jsonRequest, testConfig } from "./helpers/app.ts";
 import { loginAs, withCookie } from "./helpers/account.ts";
@@ -136,6 +140,103 @@ describe("組み立て", () => {
     expect(received?.isJobRequest("Bearer ")).toBe(false);
     // Meta のアプリの設定がなければ、その道具もない
     expect(received?.metaApp).toBeUndefined();
+  });
+
+  it("人物メモの鍵の秘密の箱は、person の領域の道と定期の仕事にだけ渡す（ほかの領域・MCP の道具には渡さない。AD-35）", async () => {
+    const key = btoa(String.fromCharCode(...new Uint8Array(32).fill(6)));
+    const config = testConfig({
+      personEncryption: { keyRing: JSON.stringify({ "1": key }), currentVersion: 1 },
+    });
+    let person: (DomainRouteDeps & { personKeyBox?: unknown }) | undefined;
+    let personTools: (DomainRouteDeps & { personKeyBox?: unknown }) | undefined;
+    buildApp(database, config, {
+      extraModules: {
+        person: {
+          routes: (deps) => {
+            person = deps;
+            return new OpenAPIHono<AppEnv>();
+          },
+          mcpTools: (deps) => {
+            personTools = deps;
+            return [];
+          },
+        },
+      },
+    });
+    const box = person?.personKeyBox as SecretBox | undefined;
+    if (!box) throw new Error("person に人物メモの鍵の秘密の箱が渡っていない");
+    expect(box.currentVersion).toBe(1);
+    const sealed = await box.seal("データの鍵", "person:v1:person_key:x");
+    await expect(box.open(sealed, "person:v1:person_key:x")).resolves.toBe("データの鍵");
+    // トークンの秘密の箱とは別（トークンの鍵の束の設定はない）
+    expect(person?.secretBox).toBeUndefined();
+    expect(personTools && "personKeyBox" in personTools).toBe(false);
+
+    let other: DomainRouteDeps | undefined;
+    buildApp(database, config, {
+      extraModules: [
+        {
+          routes: (deps) => {
+            other = deps;
+            return new OpenAPIHono<AppEnv>();
+          },
+        },
+      ],
+    });
+    expect(other && "personKeyBox" in other).toBe(false);
+
+    // 鍵の束の設定がなければ、person にも箱はない（人物メモの窓口は 503 にする）
+    let withoutKey: (DomainRouteDeps & { personKeyBox?: unknown }) | undefined;
+    buildApp(database, testConfig({ personEncryption: undefined }), {
+      extraModules: {
+        person: {
+          routes: (deps) => {
+            withoutKey = deps;
+            return new OpenAPIHono<AppEnv>();
+          },
+        },
+      },
+    });
+    expect(withoutKey?.personKeyBox).toBeUndefined();
+  });
+
+  it("定期の仕事には、その領域にだけ渡す道具を付ける（AD-35）", async () => {
+    const seen: Record<string, boolean> = {};
+    const job = (name: string): DomainModule => ({
+      scheduledJob: {
+        everyMinutes: 5,
+        hours: [8, 23],
+        run: (deps) => {
+          seen[name] = "personKeyBox" in deps;
+          return Promise.resolve({});
+        },
+      },
+    });
+    const personKeyBox = createSecretBox(
+      JSON.stringify({ "1": btoa(String.fromCharCode(...new Uint8Array(32).fill(7))) }),
+      1,
+    );
+    const jobs = collectScheduledJobs(
+      [
+        ["person", job("person")],
+        ["alpha", job("alpha")],
+      ],
+      {} as DomainRouteDeps,
+      [],
+      { person: { personKeyBox } },
+    );
+    for (const registered of jobs) await registered.run();
+    expect(seen).toEqual({ person: true, alpha: false });
+  });
+
+  it("その領域にだけ渡す道具は、名前がちょうど同じ領域にだけ足す（Object の持つ名前で当たらない）", () => {
+    const base = {} as DomainRouteDeps;
+    const only = { person: { personKeyBox: undefined } };
+    expect(routeDepsFor("person", base, only)).toEqual({ personKeyBox: undefined });
+    expect(routeDepsFor("alpha", base, only)).toBe(base);
+    expect(routeDepsFor("toString", base, only)).toBe(base);
+    expect(routeDepsFor("__proto__", base, only)).toBe(base);
+    expect(routeDepsFor("person", base, undefined)).toBe(base);
   });
 
   it("鍵の束と合言葉の設定があれば、秘密の箱と合言葉の確かめを渡す（値は渡さない）", async () => {

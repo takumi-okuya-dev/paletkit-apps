@@ -237,6 +237,71 @@ describe("設定", () => {
     );
   });
 
+  it("人物メモの中身を包む鍵の束を、トークンの鍵と別に読む（ないときは起動する・形が合わなければ止める。AD-35）", () => {
+    const key = btoa(String.fromCharCode(...new Uint8Array(32).fill(4)));
+    const ring = JSON.stringify({ "1": key });
+    const config = loadConfig({
+      ...LOCAL,
+      PERSON_ENCRYPTION_KEYS: ring,
+      PERSON_ENCRYPTION_KEY_VERSION: "1",
+    });
+    expect(config.personEncryption).toEqual({ keyRing: ring, currentVersion: 1 });
+    expect(config.tokenEncryption).toBeUndefined();
+    // ないときは起動する（人物メモの窓口だけが 503）。staging・production でも同じ
+    expect(loadConfig(LOCAL).personEncryption).toBeUndefined();
+    expect(problemKeys(STAGING)).toEqual([]);
+    expect(
+      loadConfig({ ...LOCAL, PERSON_ENCRYPTION_KEYS: "", PERSON_ENCRYPTION_KEY_VERSION: "" })
+        .personEncryption,
+    ).toBeUndefined();
+
+    expect(problemKeys({ ...LOCAL, PERSON_ENCRYPTION_KEYS: ring })).toEqual([
+      "PERSON_ENCRYPTION_KEY_VERSION",
+    ]);
+    expect(problemKeys({ ...LOCAL, PERSON_ENCRYPTION_KEY_VERSION: "1" })).toEqual([
+      "PERSON_ENCRYPTION_KEYS",
+    ]);
+    expect(
+      problemKeys({ ...LOCAL, PERSON_ENCRYPTION_KEYS: ring, PERSON_ENCRYPTION_KEY_VERSION: "2" }),
+    ).toEqual(["PERSON_ENCRYPTION_KEYS"]);
+    expect(
+      problemKeys({ ...LOCAL, PERSON_ENCRYPTION_KEYS: "{}", PERSON_ENCRYPTION_KEY_VERSION: "1" }),
+    ).toEqual(["PERSON_ENCRYPTION_KEYS"]);
+    expect(
+      problemKeys({
+        ...STAGING,
+        PERSON_ENCRYPTION_KEYS: "not json",
+        PERSON_ENCRYPTION_KEY_VERSION: "1",
+      }),
+    ).toEqual(["PERSON_ENCRYPTION_KEYS"]);
+    // トークンの鍵と同じ鍵は入れられない（版が違っても、1つでも同じなら止める）
+    expect(
+      problemKeys({
+        ...LOCAL,
+        PERSON_ENCRYPTION_KEYS: ring,
+        PERSON_ENCRYPTION_KEY_VERSION: "1",
+        TOKEN_ENCRYPTION_KEYS: JSON.stringify({ "3": key }),
+        TOKEN_ENCRYPTION_KEY_VERSION: "3",
+      }),
+    ).toEqual(["PERSON_ENCRYPTION_KEYS"]);
+    expect(() =>
+      loadConfig({
+        ...LOCAL,
+        PERSON_ENCRYPTION_KEYS: ring,
+        PERSON_ENCRYPTION_KEY_VERSION: "1",
+        TOKEN_ENCRYPTION_KEYS: ring,
+        TOKEN_ENCRYPTION_KEY_VERSION: "1",
+      }),
+    ).toThrow(expect.objectContaining({ message: expect.not.stringContaining(key) as string }));
+    expect(() =>
+      loadConfig({
+        ...LOCAL,
+        PERSON_ENCRYPTION_KEYS: `{"1":"${key}x"}`,
+        PERSON_ENCRYPTION_KEY_VERSION: "1",
+      }),
+    ).toThrow(expect.objectContaining({ message: expect.not.stringContaining(key) as string }));
+  });
+
   it("知らせの送り方と許可リストを読む（既定は off。手元とテストは偽の送り手だけ。booking-002）", () => {
     expect(loadConfig(LOCAL).notify).toEqual({ mode: "off", allowlist: [], fakeOnly: true });
     expect(loadConfig({ ...LOCAL, APP_ENV: "test" }).notify.fakeOnly).toBe(true);

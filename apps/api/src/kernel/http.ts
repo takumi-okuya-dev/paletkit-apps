@@ -93,6 +93,22 @@ export type DomainRouteDeps = {
 };
 
 /**
+ * 1つの領域にだけ組み立てが渡す道具（領域の名前 → 足す道具）。DomainRouteDeps はすべての領域に同じものを渡すので、
+ * 1つの領域だけが使う秘密の道具はここに置き、ほかの領域には渡さない（構成の決めごと AD-35）。
+ * 領域は自分の名前の欄を Partial で受ける（手で組み立てるテストは書かなくてよい）。MCP の道具には渡さない。
+ */
+export type DomainOnlyDeps = {
+  /** 人物メモ（AD-35） */
+  person: {
+    /**
+     * 使う人ごとのデータの鍵を包む秘密の箱（PERSON_ENCRYPTION_KEYS。トークンの秘密の箱と別。鍵の値は渡さない）。
+     * 設定がなければ undefined（人物メモの窓口は 503 PERSON_ENCRYPTION_UNAVAILABLE）
+     */
+    personKeyBox: SecretBox | undefined;
+  };
+};
+
+/**
  * 道の値の形（uuid の形の ID）。形が合わなければ、組み立ての入力の確かめ（app.ts の defaultHook）が、
  * 道の値の誤りとして、ないときと同じ 404（NOT_FOUND）にする（DB を読まない。各処理で形を確かめなくてよい）。
  * @param name 道の名前
