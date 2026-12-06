@@ -64,7 +64,7 @@
 - [x] T032 [P] `packages/contracts/src/core/apps.list.ts` の reading の行の `accountData` を「本・マーカーとコメント・説明の材料・やってみること」にする（自分の行だけ）
 - [x] T033 [P] E2E：`e2e/tests/reading.spec.ts` に、頼む文をコピー → 決めた形の JSON を貼る → 確かめて残す → 候補からやってみることにする → カレンダーのリンクの中身 → 思い出す画面で「やった」を残す → 本の画面の結果を残したもの、の流れと axe を足す
 - [x] T034 [P] 文書：`docs/apps/reading.md` に窓口・画面・AI の貼る形・思い出すの選び方を足す
-- [ ] T035 `/code-review` のあと `pnpm check` を流し、結果を PR に書く
+- [x] T035 `/code-review` のあと `pnpm check` を流し、結果を PR に書く
 - [ ] T036 持ち主の iPhone で、ChatGPT のアプリの答えを貼り戻せるか・Google カレンダーの予定のリンクから LINE の中で思い出す画面が開くかを確かめる
 
 ## Dependencies & Execution Order
