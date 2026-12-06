@@ -1,6 +1,7 @@
 // 本の画面（/reading/books/$bookId。US5・US6・FR-021〜FR-023・FR-006・FR-008・FR-009。見本の4）。
 // 上に分かりたいこと。マーカーとコメントを章ごとに、本の中の順（ページか位置）に並べる。コメントを直す・? の印を付け外す・マーカーを消す。
-// 下の「本の設定」で、状態・読む場所を変える・ほかの本にまとめる・本を消す。説明の材料・書き出しは reading-004 以降。
+// 下の「本の設定」で、状態・読む場所を変える・ほかの本にまとめる・本を消す。書き出しは reading-005。
+// reading-004：表紙と分かりたいことの下に、説明の材料（ExplanationSummary）・やってみること（TrySection）・思い出す画面へのリンク。
 // 上に「マーカーのある章」と章ごとの数（押すとその章へ。reading-002 の US4）。マーカーに分かったことを出す（US3）。
 // 道のハッシュ #marker-<id>（探した結果から来たとき）があれば、そのマーカーへ移る（US2）。
 // 上に「買う所」：買ったかどうか（なし・買う予定・買った）と、買う所のリンク1本（reading-003 の US4・research R6）。
@@ -40,10 +41,12 @@ import { errorMessage } from "../../lib/api.ts";
 import { Page } from "../../lib/page.tsx";
 import { SessionGate } from "../account/index.ts";
 import { Cover } from "./Cover.tsx";
+import { ExplanationSummary } from "./ExplanationSummary.tsx";
 import { deleteBook, deleteMarker, mergeBook, updateBook, updateMarker } from "./api.ts";
 import { clearStartedReading, peekStartedReading } from "./import-session.ts";
 import { READING_QUERY_KEYS, useBook, useBooks } from "./queries.ts";
 import { LoadError, Loading } from "./states.tsx";
+import { TrySection } from "./TrySection.tsx";
 
 /** 章のまとまり。 */
 type ChapterGroup = {
@@ -428,7 +431,10 @@ function BookSettings({ book }: { book: Book }) {
         }
       >
         この本のマーカー（{book.markerCount}
-        ）を、選んだ本に寄せます。同じマーカーは1つになり、この本は消えます。
+        ）とやってみることを、選んだ本に寄せます。同じマーカーは1つになり、この本は消えます。
+        {book.explanation
+          ? "説明の材料は、まとめ先になければ寄せます。まとめ先にもあれば、この本の説明の材料は消えて戻せません。"
+          : null}
       </ConfirmDialog>
       <ConfirmDialog
         open={confirmDelete}
@@ -445,7 +451,8 @@ function BookSettings({ book }: { book: Book }) {
           )
         }
       >
-        この本と、マーカー（{book.markerCount}）を消します。元に戻せません。
+        この本と、マーカー（{book.markerCount}
+        ）・説明の材料・やってみることを消します。元に戻せません。
       </ConfirmDialog>
     </Disclosure>
   );
@@ -710,6 +717,15 @@ function BookBody({ book }: { book: Book }) {
         <Cover title={book.title} coverUrl={book.coverUrl} />
         <Want book={book} />
       </div>
+      <ExplanationSummary book={book} />
+      <TrySection book={{ id: book.id, title: book.title }} tries={book.tries} />
+      <Link
+        to="/reading/books/$bookId/remember"
+        params={{ bookId: book.id }}
+        className="text-m text-text-link underline"
+      >
+        思い出す画面を開く（大事なマーカーを読み返す）
+      </Link>
       <Purchase book={book} />
       {chapters.length > 1 ? (
         <Disclosure summary={`マーカーのある章（${chapters.length}）`}>

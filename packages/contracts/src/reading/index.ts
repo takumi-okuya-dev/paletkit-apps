@@ -107,3 +107,4 @@ export {
   defaultTryTime,
   isOpenTry,
 } from "./try.ts";
+export { REMEMBER_MARKER_COUNT, RememberResult } from "./remember.ts";

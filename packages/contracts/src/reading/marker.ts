@@ -1,9 +1,11 @@
-// 読書記録のマーカーの窓口の入出力の形（specs/reading/001-bookshelf-import・002-kindle-search の contracts/reading.md）。
+// 読書記録のマーカーの窓口の入出力の形（specs/reading/001-bookshelf-import・002-kindle-search・004-explain-try の contracts/reading.md）。
 // 取りこみは束ごとに1〜500件。鍵は API が作り直すので、入力に鍵は持たない（research R3）。本の形（Book）もここに置く（マーカーを含むため）。
 import { z } from "zod";
 import { BookSummary } from "./book.ts";
+import { Explanation } from "./explanation.ts";
 import { READING_IMPORT_LIMITS, READING_MARKER_LIMITS, countChars } from "./limits.ts";
 import { READING_MARKER_SOURCES } from "./options.ts";
+import { Try } from "./try.ts";
 
 /** 章の名前（任意。空なら持たない）。 */
 const Chapter = z
@@ -132,6 +134,8 @@ export const Marker = z.object({
   learned: z.string().nullable(),
   /** 調べた時刻（ISO 8601） */
   researchedAt: z.string().nullable(),
+  /** 最後に思い出す画面で見せた時刻（ISO 8601。null は見せていない。reading-004） */
+  remindedAt: z.string().nullable(),
 });
 
 /** マーカーの型。 */
@@ -149,6 +153,10 @@ export const Book = BookSummary.extend({
   purchaseUrl: z.string().nullable(),
   /** マーカー */
   markers: z.array(Marker),
+  /** 説明の材料（なければ null。reading-004） */
+  explanation: Explanation.nullable(),
+  /** やってみること（予定の日時の順。reading-004） */
+  tries: z.array(Try),
 });
 
 /** 本の型。 */

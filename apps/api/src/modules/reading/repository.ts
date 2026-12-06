@@ -21,7 +21,9 @@ import type { Executor } from "../../kernel/db.ts";
 import { AppError } from "../../kernel/errors.ts";
 import { isDbUnavailable, isForeignKeyViolation } from "../../kernel/pg-errors.ts";
 import type { OwnedBook, OwnedMarker } from "./access.ts";
-import { readingBook, readingMarker } from "./schema.ts";
+import { explanationOf } from "./explanation.ts";
+import { readingBook, readingExplanation, readingMarker, readingTry } from "./schema.ts";
+import { triesOf } from "./tries.ts";
 
 /** CHECK の違反の SQLSTATE。 */
 const CHECK_VIOLATION = "23514";
@@ -172,11 +174,12 @@ export function toMarker(row: OwnedMarker): Marker {
     question: row.question,
     learned: row.learned,
     researchedAt: row.researchedAt ? row.researchedAt.toISOString() : null,
+    remindedAt: row.remindedAt ? row.remindedAt.toISOString() : null,
   };
 }
 
 /**
- * 本を返す形にする（消していないマーカーを本の中の順に）。
+ * 本を返す形にする（消していないマーカーを本の中の順に。説明の材料とやってみることも。reading-004）。
  * @param db DB
  * @param book 持ち主を確かめた本
  * @returns 本
@@ -194,6 +197,8 @@ export async function bookOf(db: Executor, book: OwnedBook): Promise<Book> {
     catalogSource: book.catalogSource,
     purchaseUrl: book.purchaseUrl,
     markers: markers.map(toMarker),
+    explanation: await explanationOf(db, book.id),
+    tries: await triesOf(db, book.id),
   };
 }
 
@@ -383,6 +388,7 @@ export async function deleteMarker(db: Executor, marker: OwnedMarker): Promise<v
  * 章と分かったこと（と調べた時刻）は、まとめ先が空なら元のもの。消した印は、両方で消していたときだけ残す（片方で生きていれば生かす）。
  * 元の本を消し（CASCADE で元のマーカーも消える）、まとめ先の読む場所に元の読む場所を足す。
  * まとめ先の状態はそのまま。まとめ先の買ったかどうかが「なし」でリンクもなければ、元の本の2つを使う（reading-003 の research R7）。
+ * 説明の材料はまとめ先になければ元のものを移し、やってみることはすべて移す。マーカーの見せた時刻は新しいほう（reading-004 の research R11）。
  * @param db DB（トランザクション）
  * @param from まとめる元（行を押さえたもの）
  * @param into まとめ先（行を押さえたもの）
@@ -400,12 +406,12 @@ export async function mergeBooks(
   const moved = await db.execute<{ deleted_at: Date | null; inserted: boolean }>(sql`
     insert into ${readingMarker} (
       book_id, owner_account_id, source, chapter, page, location, position, text, comment,
-      comment_edited, question, question_edited, learned, researched_at, dedupe_key, deleted_at,
-      created_at
+      comment_edited, question, question_edited, learned, researched_at, reminded_at, dedupe_key,
+      deleted_at, created_at
     )
     select ${into.id}, owner_account_id, source, chapter, page, location, position, text, comment,
-      comment_edited, question, question_edited, learned, researched_at, dedupe_key, deleted_at,
-      created_at
+      comment_edited, question, question_edited, learned, researched_at, reminded_at, dedupe_key,
+      deleted_at, created_at
     from ${readingMarker}
     where book_id = ${from.id}
     on conflict (book_id, dedupe_key) do update set
@@ -421,6 +427,7 @@ export async function mergeBooks(
         when ${readingMarker}.learned is null then excluded.researched_at
         else ${readingMarker}.researched_at
       end,
+      reminded_at = greatest(${readingMarker}.reminded_at, excluded.reminded_at),
       deleted_at = case
         when ${readingMarker}.deleted_at is not null and excluded.deleted_at is not null
         then ${readingMarker}.deleted_at
@@ -430,6 +437,19 @@ export async function mergeBooks(
     returning deleted_at, (xmax = 0) as inserted
   `);
   const movedCount = moved.rows.filter((row) => row.inserted && row.deleted_at === null).length;
+  // 説明の材料は、まとめ先になければ元の本のものを移す（あれば元のものは本と一緒に消える）。やってみることはすべて移す
+  // （結果を待つものの上限は足すときだけ見る）。元の本を消す前に付けかえる（reading-004 の research R11）
+  const [intoExplanation] = await db
+    .select({ id: readingExplanation.id })
+    .from(readingExplanation)
+    .where(eq(readingExplanation.bookId, into.id));
+  if (!intoExplanation) {
+    await db
+      .update(readingExplanation)
+      .set({ bookId: into.id })
+      .where(eq(readingExplanation.bookId, from.id));
+  }
+  await db.update(readingTry).set({ bookId: into.id }).where(eq(readingTry.bookId, from.id));
   await db.delete(readingBook).where(eq(readingBook.id, from.id));
   const nextSources = [
     ...new Set([...(into.sources as ReadingSource[]), ...(from.sources as ReadingSource[])]),

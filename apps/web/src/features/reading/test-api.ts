@@ -52,6 +52,7 @@ export const BOOK: Book = {
       question: false,
       learned: null,
       researchedAt: null,
+      remindedAt: null,
     },
     {
       id: "0193a1b2-0000-7000-8000-000000000402",
@@ -65,8 +66,11 @@ export const BOOK: Book = {
       question: false,
       learned: null,
       researchedAt: null,
+      remindedAt: null,
     },
   ],
+  explanation: null,
+  tries: [],
 };
 
 /**

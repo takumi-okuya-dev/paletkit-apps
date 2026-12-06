@@ -1,6 +1,6 @@
 # 読書記録（reading）の地図
 
-2026-11-28 作成（reading-001 pr1：表とアプリの登録。pr2：窓口・画面・取りこみ。決めた理由は [specs/reading/001-bookshelf-import/research.md](../../specs/reading/001-bookshelf-import/research.md)）。2026-11-29 に reading-002（Kindle の取りこみ・探す・あとで調べる。[research](../../specs/reading/002-kindle-search/research.md)）を足した。同じ日に reading-003（本の状態を5つ・本棚の絞りこみ・買ったかどうかと買う所のリンク。[research](../../specs/reading/003-shelf-purchase/research.md)）を足した。2026-12-06 に reading-004 の pr1（説明の材料・やってみることの表と、マーカーの見せた時刻の列。[research](../../specs/reading/004-explain-try/research.md)）を足した（窓口と画面は pr2）。
+2026-11-28 作成（reading-001 pr1：表とアプリの登録。pr2：窓口・画面・取りこみ。決めた理由は [specs/reading/001-bookshelf-import/research.md](../../specs/reading/001-bookshelf-import/research.md)）。2026-11-29 に reading-002（Kindle の取りこみ・探す・あとで調べる。[research](../../specs/reading/002-kindle-search/research.md)）を足した。同じ日に reading-003（本の状態を5つ・本棚の絞りこみ・買ったかどうかと買う所のリンク。[research](../../specs/reading/003-shelf-purchase/research.md)）を足した。2026-12-06 に reading-004 の pr1（説明の材料・やってみることの表と、マーカーの見せた時刻の列。[research](../../specs/reading/004-explain-try/research.md)）を足した。窓口と画面（説明の材料・やってみることとカレンダー・思い出す・本の画面の上のまとめ）は pr2。
 
 読書記録（key `reading`）の1つの領域（構成の決めごと AD-32〜AD-34）。
 
@@ -8,7 +8,7 @@
 - **持ち主**：本とマーカーは使う人の account の記録。組織には入れない（AD-19・AD-32）。
 - **本のファイルを持たない**：取りこむファイル（GoodNotes の PDF・Kindle の書き出しの HTML）は端末の中で読み、マーカーとコメントだけを送る（AD-34）。
 
-この版で入っているのは、本棚・本を足す（書誌の検索）・GoodNotes の PDF と Kindle の書き出しと貼り付けの取りこみ・取りこみ直し・本の画面（章ごとの数）・本棚を整えること（reading-001）と、すべての本から探す・あとで調べる（reading-002）と、本の状態（5つ）・本棚の絞りこみ・買ったかどうかと買う所のリンク（reading-003）。Kindle の Web のノートブックの貼り付けは、実物の形を確かめてから足す。説明の材料から先は reading-004 以降。PaletKit の ID の入った「買う」リンク（アフィリエイト）は作っていない（PRD FR-R45・FR-R49）。
+この版で入っているのは、本棚・本を足す（書誌の検索）・GoodNotes の PDF と Kindle の書き出しと貼り付けの取りこみ・取りこみ直し・本の画面（章ごとの数）・本棚を整えること（reading-001）と、すべての本から探す・あとで調べる（reading-002）と、本の状態（5つ）・本棚の絞りこみ・買ったかどうかと買う所のリンク（reading-003）と、説明の材料（AI の貼る形）・やってみることとカレンダー・思い出す画面・本の画面の上のまとめ（reading-004）。Kindle の Web のノートブックの貼り付けは、実物の形を確かめてから足す。書き出しとブログの下書きは reading-005。目次の貼り付けは、使ってみて要ると分かってから。PaletKit の ID の入った「買う」リンク（アフィリエイト）は作っていない（PRD FR-R45・FR-R49）。
 
 ## 1. アプリの登録
 
@@ -18,7 +18,7 @@
 | 領域 | `reading` の1つ |
 | 使ってよいほかのアプリ | なし（`uses: []`） |
 | 公開 | 台帳に行がない間は運営者だけに見える（AD-16） |
-| 退会 | 退会の前の手順（`withdrawal`）は出さない。持ち主を指す外部キーの CASCADE で、account と一緒に消える。退会の確かめの画面には `accountData`「本・マーカーとコメント」が出る |
+| 退会 | 退会の前の手順（`withdrawal`）は出さない。持ち主を指す外部キーの CASCADE で、account と一緒に消える。退会の確かめの画面には `accountData`「本・マーカーとコメント・説明の材料・やってみること」が出る |
 
 ## 2. 表
 
@@ -52,6 +52,19 @@
 | PATCH・DELETE | `/api/v1/reading/markers/{markerId}` | マーカーを直す（コメント・? の印・章・分かったこと）・消す（`deleted_at`）。分かったこと（`learned`）を入れると `researched_at` を今にし、空か null で両方消す |
 | POST | `/api/v1/reading/search` | すべての本をまたいで探す（本文 `{ query }`。1〜100字。言葉は URL に載せない）。本ごとに、書名・分かりたいことと、マーカーの文・コメント・分かったことの当たった所を前後20字つきで返す（1つのマーカーは最初に当たった欄を1つ。1冊20件・全体100件まで。こえたら `truncated`） |
 | GET | `/api/v1/reading/questions` | あとで調べるの一覧（? の印のある、消していないマーカーと本の書名・分かりたいこと。調べていないものが先） |
+| POST | `/api/v1/reading/books/{bookId}/explanation/parse` | 貼り戻した AI の答えを読み取って確かめる（本文 `{ answer }`。30,000字まで。**残さない**。形が違えば `422 AI_RESPONSE_INVALID` で、どこが違うかを `fields` に。reading-004） |
+| PUT・DELETE | `/api/v1/reading/books/{bookId}/explanation` | 説明の材料を残す（なければ作り、あれば置きかえる。`origin` は `ai`・`manual`）・消す（なくても 204） |
+| POST | `/api/v1/reading/books/{bookId}/tries` | やってみることを足す（`{ text, scheduledAt }`。予定の日時は時差つきの ISO 8601。結果を待つものが3つあれば `422 READING_TRY_LIMIT`。本の行を押さえて数える） |
+| PATCH・DELETE | `/api/v1/reading/tries/{tryId}` | やってみることを直す（文・予定の日時・結果・一言。結果を入れると `resultAt` を今に。結果を null に戻す道はない。結果のないものに一言は 400）・消す |
+| POST | `/api/v1/reading/books/{bookId}/remember` | 思い出す画面の中身（消していないマーカーを、コメントのあるもの → 見せたのが古いもの〈見せていないものが先〉→ 本の中の順に5つ）を選び、`reminded_at` を今にする（同じ日〈日本時間〉の開き直しでは変えない）。書名・分かりたいこと・マーカー（今回より前に見せた時刻つき）・マーカーの数・やってみることを返す。書くので POST |
+
+本（`GET /books/{bookId}`）の答えには、説明の材料（`explanation`。なければ null）とやってみること（`tries`。予定の日時の順）が入る。本をまとめるときは、まとめ先に材料がなければ元の材料を移し（あれば元のものは消える）、やってみることはすべて移す（3つをこえてよい）。マーカーの見せた時刻は新しいほうを残す（reading-004 の research R11）。
+
+**AI の貼る形**（AD-20 の段階1。reading-004 の research R2〜R5）
+- 頼む文の組み立て・答えの JSON の読み取り・引用の照らし合わせ・コピーの文は、約束（`@workspace/contracts/reading` の `buildExplanationPrompt`・`parseExplanationAnswer`・`quoteInMarkers`・`explanationToText`）の1か所。頼む文は画面が本とマーカーから作り、利用者がコピーして外の AI に貼るだけ（PaletKit からは送らない）。
+- 頼む文には、コメントか分かったことのあるマーカーを先に選び、12,000字の手前まで入れる（入れた数と全体の数を画面に出す）。
+- 答えは、```json の枠 → ``` の枠 → 最初の `{` から最後の `}` の順に取り出し、zod で確かめる。読み取った下書きは、画面が欄に広げて利用者が直してから残す。
+- `AI_RESPONSE_INVALID` は AD-20 の名前のまま、reading のエラー（`READING_ERRORS.AI_RESPONSE_INVALID`）として持つ（土台の code には足していない。ほかのアプリが貼る形を作るときに移すかを決める）。
 
 **取りこみの決まり**（research R3・R4）
 - 鍵は、そろえたマーカーの文（NFKC・空白と改行を1つに・日本語の字どうしの間の空白を除く）とページと位置の SHA-256。文のないものはコメントで作る。API が作り直す（`@workspace/contracts/reading` の `markerKey`。画面も同じ関数で「新しいマーカー」を数える）。
@@ -73,11 +86,14 @@
 | `/reading/books/new` | 本を足す（書名か ISBN で探す・候補を選ぶ・手で書く・状態〈最初は読んでいる途中〉・分かりたいこと・読む場所。書誌の出どころを書く） |
 | `/reading/import` | 取りこむ（GoodNotes の PDF か Kindle の書き出しの HTML を選ぶ〈名前と種類の印で見分ける〉・貼り付ける） |
 | `/reading/import/confirm` | 確かめてから入れる（件数・新しいマーカーの数・入れる本〈ファイルの名前に近い本を選んでおく。Kindle は書名が同じ本か、片方がもう片方を含む本〈副題の違い〉、なければ書名を入れた「新しく登録する」〉・「…」で終わるマーカーの数（出版社の上限で切れたかもしれないもの）・章の名前とコメントの付け先を直す・束で送る） |
-| `/reading/books/$bookId` | 本の画面（分かりたいこと・買う所〈買ったか・リンクを貼る／直す・「買う所を開く」「買った所を開く」〈開く先のドメインつき・新しいタブ・`rel="noopener noreferrer"`・リンクは書きかえない〉〉・取りこみで読んでいる途中にしたときの知らせ〈1回だけ〉・閉じた「マーカーのある章」〈章ごとの数。押すとその章へ〉・章ごとのマーカー・分かったこと・コメントを直す・? の印・消す・本の設定〈状態・読む場所・まとめる・消す〉）。道のハッシュ `#marker-<id>` があれば、そのマーカーへ移る |
+| `/reading/books/$bookId` | 本の画面（分かりたいこと・説明の材料〈見出しと要点の頭。開くと引用と印・話すときの例・候補と「やってみることにする」。コピー・直す・AI で作り直す・消す。なければ「説明の材料を作る」「自分で書く」〉・やってみること〈結果を待つもの：カレンダーに入れる・やった・まだ〈次の予定を今日の2週間後の12時に入れ直す〉・やめた・一言・直す・消す。足す〈予定は今日の2週間後の12時〉。閉じた「結果を残したもの」〉・思い出す画面へのリンク・買う所〈買ったか・リンクを貼る／直す・「買う所を開く」「買った所を開く」〈開く先のドメインつき・新しいタブ・`rel="noopener noreferrer"`・リンクは書きかえない〉〉・取りこみで読んでいる途中にしたときの知らせ〈1回だけ〉・閉じた「マーカーのある章」〈章ごとの数。押すとその章へ〉・章ごとのマーカー・分かったこと・コメントを直す・? の印・消す・本の設定〈状態・読む場所・まとめる・消す〉）。道のハッシュ `#marker-<id>` があれば、そのマーカーへ移る |
 | `/reading/questions` | あとで調べる（調べる先〈ChatGPT・Claude・Google〉を選ぶ・「〇〇 で調べる」・分かったことを書く・閉じた「調べ終えたもの」） |
+| `/reading/books/$bookId/explanation` | 説明の材料を作る・直す（reading-004。`?mode=` は `ai`〈既定。1 頼む文をコピー → 2 AI の答えを貼って「読み取る」→ 3 確かめて残す〉・`manual`〈自分で書く。確かめるの段から〉・`edit`〈今の材料を直す〉。`explanation-mode.ts`。誤りは「要点2の説明：…」の形で出し、貼った文は残す。自分のマーカーにない引用に印。材料のある本で ai・manual なら、残す前に置きかえを確かめる） |
+| `/reading/books/$bookId/remember` | 思い出す（reading-004。カレンダーの予定のリンクから開く。開いたときに1回だけ `remember` を呼ぶ〈React の二重の呼び出しでは呼ばない〉。分かりたいこと・読み返すマーカー5つまで・やってみること〈その場で結果を残せる〉・本の画面へのリンク。催促・連続の日数は出さない） |
 
 - 外枠のナビは、読書記録の画面の中でだけ「本棚」（アイコン `list`）と「あとで調べる」（`search`）を出す（本のアイコンは外枠の共通の変更なので、別の共通の PR で足す）。
 - **調べる先**：URL の頭は約束（`RESEARCH_TARGETS`）に決め打ち。ChatGPT `https://chatgpt.com/?q=`・Claude `https://claude.ai/new?q=`・Google `https://www.google.com/search?q=`。調べる文（`buildResearchPrompt`：書名・分かりたいこと・章・マーカーの文・メモ）は、利用者のブラウザが開く URL に入るだけで、PaletKit からは送らない（AD-20）。URL が 2,000字をこえるときは開かずにコピーする。選んだ先は localStorage の `kanaeru.reading.research-target` に覚える（使えなければ ChatGPT）。
+- **やってみることの予定とカレンダー**（reading-004 の research R7・R8）：予定の日時は日本時間の日付（`type="date"`）と時刻（`type="time"`）の2つの欄で受け、時差つきの ISO 8601 で送る（`try-time.ts`。日本時間の日時は共通の `jstDateTime`）。0時〜8時を選ぶと夜間の知らせを出す（選ぶことは止めない）。既定は約束の `defaultTryTime`（今日〈日本時間〉の14日後の12時）。「Google カレンダーに入れる」は共通の `googleCalendarUrl` で、題「やってみる：{文}」・予定から30分・説明に書名と思い出す画面のリンク（`links.ts` の `rememberPageUrl`：LIFF ID があれば LINE ミニアプリの URL、なければ画面の源＋道）。新しいタブで開くだけで、Google の API は使わない。
 - 書影は openBD にあるときだけ配信元から出し、なければ書名の頭の文字で仮の表紙（`Cover.tsx`）。
 - 読み取った中身は画面の中の置き場（`import-session.ts`）だけに持つ（道・保存場所に入れない。読み直したら消える）。取りこみで状態を読んでいる途中にした本も、同じ置き場で本の画面に渡す。
 
