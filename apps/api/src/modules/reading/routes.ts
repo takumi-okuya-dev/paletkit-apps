@@ -1,4 +1,5 @@
-// 読書記録の窓口（specs/reading/001-bookshelf-import/contracts/reading.md の11の窓口と、002-kindle-search の「探す」「あとで調べる」）。
+// 読書記録の窓口（specs/reading/001-bookshelf-import/contracts/reading.md の11の窓口と、002-kindle-search の「探す」「あとで調べる」と、
+// 004-explain-try の説明の材料・やってみること・思い出す）。
 // 道の頭は /api/v1/reading（AD-15・AD-32）。
 // どの道もログインが要る（account の requireSession）。権限は access.ts の「持ち主か」だけで、ほかの人の記録は 404。
 // アプリが見えないときの 404 は、組み立てが付ける suite の requireApp（AD-16）。
@@ -11,8 +12,9 @@ import { AppError, domainErrorResponse } from "../../kernel/errors.ts";
 import { invalidInputResponse, uuidParam } from "../../kernel/http.ts";
 import type { ApiEnv, DomainRouteDeps } from "../../kernel/http.ts";
 import { currentAccount, requireSession, unauthenticatedResponse } from "../account/index.ts";
-import { requireOwnedBook, requireOwnedMarker } from "./access.ts";
+import { requireOwnedBook, requireOwnedMarker, requireOwnedTry } from "./access.ts";
 import { createCatalogClient } from "./catalog.ts";
+import { deleteExplanation, saveExplanation } from "./explanation.ts";
 import {
   bookOf,
   deleteBook,
@@ -26,7 +28,9 @@ import {
   updateBook,
   updateMarker,
 } from "./repository.ts";
+import { rememberBook } from "./remember.ts";
 import { listQuestions, searchMarkers } from "./search.ts";
+import { deleteTry, insertTry, updateTry } from "./tries.ts";
 
 /** 本棚。 */
 const BookList = contract.BookList.openapi("ReadingBookList");
@@ -67,10 +71,33 @@ const CatalogSearchInput = contract.CatalogSearchInput.openapi("ReadingCatalogSe
 /** 書誌の候補。 */
 const CatalogResult = contract.CatalogResult.openapi("ReadingCatalogResult");
 
+/** 説明の材料（reading-004）。 */
+const Explanation = contract.Explanation.openapi("ReadingExplanation");
+/** 説明の材料の下書き（貼り戻した答えを読み取ったもの。残さない）。 */
+const ExplanationDraft = contract.ExplanationDraft.openapi("ReadingExplanationDraft");
+/** 説明の材料を残す入力。 */
+const ExplanationInput = contract.ExplanationInput.openapi("ReadingExplanationInput");
+/** 貼り戻した AI の答え。 */
+const ExplanationParseInput = contract.ExplanationParseInput.openapi(
+  "ReadingExplanationParseInput",
+);
+/** やってみること。 */
+const Try = contract.Try.openapi("ReadingTry");
+/** やってみることを足す入力。 */
+const TryCreateInput = contract.TryCreateInput.openapi("ReadingTryCreateInput", {
+  example: { text: "朝の会議で結論から話す", scheduledAt: "2026-12-20T12:00:00+09:00" },
+});
+/** やってみることを直す入力。 */
+const TryUpdateInput = contract.TryUpdateInput.openapi("ReadingTryUpdateInput");
+/** 思い出す画面の中身。 */
+const RememberResult = contract.RememberResult.openapi("ReadingRememberResult");
+
 /** 道の bookId。 */
 const BookParams = z.object({ bookId: uuidParam("bookId", "本の ID") });
 /** 道の markerId。 */
 const MarkerParams = z.object({ markerId: uuidParam("markerId", "マーカーの ID") });
+/** 道の tryId。 */
+const TryParams = z.object({ tryId: uuidParam("tryId", "やってみることの ID") });
 
 /** 本・マーカーがない応答。 */
 const notFoundResponse = domainErrorResponse(
@@ -264,6 +291,90 @@ function defineRoutes(deps: DomainRouteDeps) {
         401: unauthenticatedResponse,
       },
     }),
+    parseExplanation: createRoute({
+      method: "post",
+      path: `${books}/{bookId}/explanation/parse`,
+      tags,
+      operationId: "readingParseExplanation",
+      summary: "貼り戻した AI の答えを読み取って確かめる（残さない。AD-20 の段階1）",
+      middleware: [session] as const,
+      request: { params: BookParams, body: body(ExplanationParseInput) },
+      responses: {
+        200: json(ExplanationDraft, "読み取った下書き"),
+        400: invalidInputResponse,
+        ...owned,
+        422: domainErrorResponse(
+          READING_ERRORS.AI_RESPONSE_INVALID,
+          "決めた形でない（fields に場所）",
+        ),
+      },
+    }),
+    saveExplanation: createRoute({
+      method: "put",
+      path: `${books}/{bookId}/explanation`,
+      tags,
+      operationId: "readingSaveExplanation",
+      summary: "説明の材料を残す（なければ作り、あれば置きかえる）",
+      middleware: [session] as const,
+      request: { params: BookParams, body: body(ExplanationInput) },
+      responses: { 200: json(Explanation, "残した材料"), 400: invalidInputResponse, ...owned },
+    }),
+    deleteExplanation: createRoute({
+      method: "delete",
+      path: `${books}/{bookId}/explanation`,
+      tags,
+      operationId: "readingDeleteExplanation",
+      summary: "説明の材料を消す（なくてもよい）",
+      middleware: [session] as const,
+      request: { params: BookParams },
+      responses: { 204: { description: "消した" }, ...owned },
+    }),
+    createTry: createRoute({
+      method: "post",
+      path: `${books}/{bookId}/tries`,
+      tags,
+      operationId: "readingCreateTry",
+      summary: "やってみることを足す（結果を待つものは1冊に3つまで）",
+      middleware: [session] as const,
+      request: { params: BookParams, body: body(TryCreateInput) },
+      responses: {
+        201: json(Try, "足したやってみること"),
+        400: invalidInputResponse,
+        ...owned,
+        422: domainErrorResponse(READING_ERRORS.TRY_LIMIT, "結果を待つものが3つある"),
+      },
+    }),
+    updateTry: createRoute({
+      method: "patch",
+      path: `${api}/tries/{tryId}`,
+      tags,
+      operationId: "readingUpdateTry",
+      summary:
+        "やってみることを直す（文・予定の日時・結果・一言。結果を入れると結果の時刻を今にする）",
+      middleware: [session] as const,
+      request: { params: TryParams, body: body(TryUpdateInput) },
+      responses: { 200: json(Try, "直したやってみること"), 400: invalidInputResponse, ...owned },
+    }),
+    deleteTry: createRoute({
+      method: "delete",
+      path: `${api}/tries/{tryId}`,
+      tags,
+      operationId: "readingDeleteTry",
+      summary: "やってみることを消す",
+      middleware: [session] as const,
+      request: { params: TryParams },
+      responses: { 204: { description: "消した" }, ...owned },
+    }),
+    remember: createRoute({
+      method: "post",
+      path: `${books}/{bookId}/remember`,
+      tags,
+      operationId: "readingRemember",
+      summary: "思い出す画面の中身を選び、出したマーカーを見せたにする（同じ日は1回）",
+      middleware: [session] as const,
+      request: { params: BookParams },
+      responses: { 200: json(RememberResult, "思い出す画面の中身"), ...owned },
+    }),
   };
 }
 
@@ -404,5 +515,85 @@ export function readingRoutes(deps: DomainRouteDeps) {
     .openapi(routes.listQuestions, async (c) => {
       const { accountId } = currentAccount(c);
       return c.json({ items: await guardDbErrors(() => listQuestions(db, accountId)) }, 200);
+    })
+    .openapi(routes.parseExplanation, async (c) => {
+      const { accountId } = currentAccount(c);
+      const { bookId } = c.req.valid("param");
+      const { answer } = c.req.valid("json");
+      await guardDbErrors(() => requireOwnedBook(db, accountId, bookId));
+      const result = contract.parseExplanationAnswer(answer);
+      if (!result.ok) {
+        throw new AppError(READING_ERRORS.AI_RESPONSE_INVALID, { fields: result.fields });
+      }
+      return c.json(result.draft, 200);
+    })
+    .openapi(routes.saveExplanation, async (c) => {
+      const { accountId } = currentAccount(c);
+      const { bookId } = c.req.valid("param");
+      const input = c.req.valid("json");
+      const explanation = await guardDbErrors(() =>
+        db.transaction(async (tx) => {
+          const book = await requireOwnedBook(tx, accountId, bookId, true);
+          return saveExplanation(tx, book, input);
+        }),
+      );
+      return c.json(explanation, 200);
+    })
+    .openapi(routes.deleteExplanation, async (c) => {
+      const { accountId } = currentAccount(c);
+      const { bookId } = c.req.valid("param");
+      await guardDbErrors(() =>
+        db.transaction(async (tx) => {
+          const book = await requireOwnedBook(tx, accountId, bookId, true);
+          await deleteExplanation(tx, book);
+        }),
+      );
+      return c.body(null, 204);
+    })
+    .openapi(routes.createTry, async (c) => {
+      const { accountId } = currentAccount(c);
+      const { bookId } = c.req.valid("param");
+      const input = c.req.valid("json");
+      const created = await guardDbErrors(() =>
+        db.transaction(async (tx) => {
+          const book = await requireOwnedBook(tx, accountId, bookId, true);
+          return insertTry(tx, book, input);
+        }),
+      );
+      return c.json(created, 201);
+    })
+    .openapi(routes.updateTry, async (c) => {
+      const { accountId } = currentAccount(c);
+      const { tryId } = c.req.valid("param");
+      const input = c.req.valid("json");
+      const updated = await guardDbErrors(() =>
+        db.transaction(async (tx) => {
+          const current = await requireOwnedTry(tx, accountId, tryId);
+          return updateTry(tx, current, input);
+        }),
+      );
+      return c.json(updated, 200);
+    })
+    .openapi(routes.deleteTry, async (c) => {
+      const { accountId } = currentAccount(c);
+      const { tryId } = c.req.valid("param");
+      await guardDbErrors(() =>
+        db.transaction(async (tx) => {
+          const current = await requireOwnedTry(tx, accountId, tryId);
+          await deleteTry(tx, current);
+        }),
+      );
+      return c.body(null, 204);
+    })
+    .openapi(routes.remember, async (c) => {
+      const { accountId } = currentAccount(c);
+      const { bookId } = c.req.valid("param");
+      const result = await guardDbErrors(() =>
+        db.transaction(async (tx) => {
+          const book = await requireOwnedBook(tx, accountId, bookId, true);
+          return rememberBook(tx, book);
+        }),
+      );
+      return c.json(result, 200);
     });
 }

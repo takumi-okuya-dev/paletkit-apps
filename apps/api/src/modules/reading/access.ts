@@ -5,13 +5,16 @@ import { READING_ERRORS } from "@workspace/contracts/reading";
 import { and, eq, isNull } from "drizzle-orm";
 import type { Executor } from "../../kernel/db.ts";
 import { AppError } from "../../kernel/errors.ts";
-import { readingBook, readingMarker } from "./schema.ts";
+import { readingBook, readingMarker, readingTry } from "./schema.ts";
 
 /** 持ち主を確かめた本の行。 */
 export type OwnedBook = typeof readingBook.$inferSelect;
 
 /** 持ち主を確かめたマーカーの行。 */
 export type OwnedMarker = typeof readingMarker.$inferSelect;
+
+/** 持ち主を確かめたやってみることの行（reading-004）。 */
+export type OwnedTry = typeof readingTry.$inferSelect;
 
 /**
  * 持ち主のものだけを通す（なければ、ほかの人のものと同じに READING_NOT_FOUND）。
@@ -74,5 +77,27 @@ export async function requireOwnedMarker(
   const { bookId } = ownedOrNotFound(found);
   await requireOwnedBook(db, ownerAccountId, bookId, true);
   const [row] = await db.select().from(readingMarker).where(owned).for("update");
+  return ownedOrNotFound(row);
+}
+
+/**
+ * 今の利用者が持ち主のやってみることを読み、本とやってみることの行を押さえる（書くトランザクションの中だけ。reading-004）。
+ * 押さえる順は、ほかの書く処理と同じ「本 → やってみること」にそろえる（まとめる処理と同時に直すと、行が行き詰まらないように）。
+ * @param db DB（トランザクション）
+ * @param ownerAccountId 今の利用者
+ * @param tryId やってみることの ID
+ * @returns やってみることの行
+ * @throws {AppError} ない・ほかの人のもの（READING_NOT_FOUND）
+ */
+export async function requireOwnedTry(
+  db: Executor,
+  ownerAccountId: string,
+  tryId: string,
+): Promise<OwnedTry> {
+  const owned = and(eq(readingTry.id, tryId), eq(readingTry.ownerAccountId, ownerAccountId));
+  const [found] = await db.select({ bookId: readingTry.bookId }).from(readingTry).where(owned);
+  const { bookId } = ownedOrNotFound(found);
+  await requireOwnedBook(db, ownerAccountId, bookId, true);
+  const [row] = await db.select().from(readingTry).where(owned).for("update");
   return ownedOrNotFound(row);
 }
