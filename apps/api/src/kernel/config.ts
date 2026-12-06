@@ -10,6 +10,9 @@
 // ログインは LINE の ID トークンを API が確かめる（構成の決めごと AD-4）。確かめる client_id は LINE_CHANNEL_IDS。
 // 秘密の値（外のサービスのトークンを包む鍵の束・定期の仕事の合言葉・Meta のアプリの秘密の値）は、ここで形を確かめ、領域には値を渡さない
 // （組み立てが秘密の箱と合言葉の確かめの道具にして渡す。kernel/http.ts の DomainRouteDeps）。
+// 人物メモの中身を包む鍵の束（PERSON_ENCRYPTION_KEYS。AD-35）は、トークンの鍵と分ける。ないときは起動し（人物メモだけが 503）、
+// あるのに形が合わないときは起動を止める。コードに既定の鍵を持たない（手元は pnpm local:setup が作る）。
+// 組み立てが秘密の箱にして、人物メモの領域にだけ渡す（DomainRouteDeps には入れない）。
 // 知らせ（AD-24。booking-002）：送り方 NOTIFY_MODE（既定 off）と許可リスト NOTIFY_ALLOWLIST（秘密の値と同じく扱う）を読む。
 // APP_ENV が local・test のときは、どの設定でも偽の送り手だけを使う（notify.fakeOnly。AD-24 が環境の名前で決めると決めた唯一の所）。
 // 許可リストは領域に渡さず、組み立てが送る道具（platform/notify）にして渡す。
@@ -192,6 +195,63 @@ function isHttpsUrl(value: string): boolean {
 }
 
 /**
+ * 2つの鍵の束が、同じ鍵を1つでも持つか（形が合わない束は false。形の問題は checkKeyRing が出す）。
+ * @param a 鍵の束の JSON
+ * @param b 鍵の束の JSON
+ * @returns 同じ鍵があれば true
+ */
+function sharesKey(a: string | undefined, b: string | undefined): boolean {
+  if (a === undefined || b === undefined) return false;
+  try {
+    const keysOf = (json: string) =>
+      Object.values(JSON.parse(json) as Record<string, unknown>).filter(
+        (value): value is string => typeof value === "string",
+      );
+    const left = new Set(keysOf(a));
+    return keysOf(b).some((key) => left.has(key));
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * 鍵の束（<名前>_KEYS）と今の鍵の版（<名前>_KEY_VERSION）を確かめる。両方ないのはよい（その機能が使えないだけ）。
+ * 片方だけ・形が合わない・今の版の鍵がないときは、起動を止める問題として足す（鍵の値は文に入れない）。
+ * @param ctx zod の確かめの文脈
+ * @param name 設定の名前の頭（例 TOKEN_ENCRYPTION）
+ * @param keyRing 鍵の束の JSON
+ * @param currentVersion 今の鍵の版
+ */
+function checkKeyRing(
+  ctx: z.RefinementCtx,
+  name: string,
+  keyRing: string | undefined,
+  currentVersion: number | undefined,
+): void {
+  if (keyRing === undefined && currentVersion === undefined) return;
+  if (keyRing === undefined) {
+    ctx.addIssue({
+      code: "custom",
+      path: [`${name}_KEYS`],
+      message: `${name}_KEY_VERSION を入れるときは、鍵の束も入れてください。`,
+    });
+  } else if (currentVersion === undefined) {
+    ctx.addIssue({
+      code: "custom",
+      path: [`${name}_KEY_VERSION`],
+      message: "鍵の束を入れるときは、今の鍵の版も入れてください。",
+    });
+  } else {
+    try {
+      createSecretBox(keyRing, currentVersion);
+    } catch (error) {
+      if (!(error instanceof KeyRingError)) throw error;
+      ctx.addIssue({ code: "custom", path: [`${name}_KEYS`], message: error.message });
+    }
+  }
+}
+
+/**
  * カンマで並べた値を、前後の空白と空の要素を除いた並びにする。
  * @param value 設定の値
  * @returns 値の並び
@@ -269,6 +329,15 @@ const schema = z
         .min(1, { error: "1以上にしてください。" })
         .optional(),
     ),
+    PERSON_ENCRYPTION_KEYS: optionalText(),
+    // 空は「ない」とみなす（トークンの鍵の版と同じ）
+    PERSON_ENCRYPTION_KEY_VERSION: optionalText().pipe(
+      z.coerce
+        .number<string | undefined>({ error: "数にしてください。" })
+        .int({ error: "整数にしてください。" })
+        .min(1, { error: "1以上にしてください。" })
+        .optional(),
+    ),
     JOB_TRIGGER_SECRET: optionalText().refine(
       (value) => value === undefined || value.length >= JOB_TRIGGER_SECRET_MIN,
       { error: `${JOB_TRIGGER_SECRET_MIN}文字以上の値にしてください。` },
@@ -311,27 +380,26 @@ const schema = z
     if (env.WEB_URL !== undefined && !isOrigin(env.WEB_URL)) {
       ctx.addIssue({ code: "custom", path: ["WEB_URL"], message: ORIGIN_FORMAT });
     }
-    if (env.TOKEN_ENCRYPTION_KEYS !== undefined || env.TOKEN_ENCRYPTION_KEY_VERSION !== undefined) {
-      if (env.TOKEN_ENCRYPTION_KEYS === undefined) {
-        ctx.addIssue({
-          code: "custom",
-          path: ["TOKEN_ENCRYPTION_KEYS"],
-          message: "TOKEN_ENCRYPTION_KEY_VERSION を入れるときは、鍵の束も入れてください。",
-        });
-      } else if (env.TOKEN_ENCRYPTION_KEY_VERSION === undefined) {
-        ctx.addIssue({
-          code: "custom",
-          path: ["TOKEN_ENCRYPTION_KEY_VERSION"],
-          message: "鍵の束を入れるときは、今の鍵の版も入れてください。",
-        });
-      } else {
-        try {
-          createSecretBox(env.TOKEN_ENCRYPTION_KEYS, env.TOKEN_ENCRYPTION_KEY_VERSION);
-        } catch (error) {
-          if (!(error instanceof KeyRingError)) throw error;
-          ctx.addIssue({ code: "custom", path: ["TOKEN_ENCRYPTION_KEYS"], message: error.message });
-        }
-      }
+    checkKeyRing(
+      ctx,
+      "TOKEN_ENCRYPTION",
+      env.TOKEN_ENCRYPTION_KEYS,
+      env.TOKEN_ENCRYPTION_KEY_VERSION,
+    );
+    checkKeyRing(
+      ctx,
+      "PERSON_ENCRYPTION",
+      env.PERSON_ENCRYPTION_KEYS,
+      env.PERSON_ENCRYPTION_KEY_VERSION,
+    );
+    // 人物メモの鍵は、トークンの鍵と別にする（同じ鍵を写して入れる誤りを止める。AD-35）
+    if (sharesKey(env.PERSON_ENCRYPTION_KEYS, env.TOKEN_ENCRYPTION_KEYS)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["PERSON_ENCRYPTION_KEYS"],
+        message:
+          "TOKEN_ENCRYPTION_KEYS と同じ鍵を入れないでください（人物メモの鍵は別に作ります）。",
+      });
     }
     if ((env.THREADS_APP_ID === undefined) !== (env.THREADS_APP_SECRET === undefined)) {
       ctx.addIssue({
@@ -478,6 +546,12 @@ export type Config = {
    * なければ undefined（トークンを持つ機能は「準備ができていない」と断る）。領域には値を渡さず、組み立てが秘密の箱にして渡す
    */
   tokenEncryption: { keyRing: string; currentVersion: number } | undefined;
+  /**
+   * 人物メモの中身を包む鍵の束（PERSON_ENCRYPTION_KEYS。秘密）と今の鍵の版（PERSON_ENCRYPTION_KEY_VERSION）。AD-35。
+   * なければ undefined（人物メモの窓口だけが 503 PERSON_ENCRYPTION_UNAVAILABLE）。トークンの鍵と別にする。
+   * 領域には値を渡さず、組み立てが秘密の箱にして人物メモの領域にだけ渡す
+   */
+  personEncryption: { keyRing: string; currentVersion: number } | undefined;
   /** 定期の仕事（Cloud Scheduler）が API を呼ぶときの合言葉（JOB_TRIGGER_SECRET。秘密）。なければ定期の仕事の窓口は断る */
   jobTriggerSecret: string | undefined;
   /** Threads の API の宛先（THREADS_API_BASE_URL。末尾の / なし。既定は https://graph.threads.net。手元と E2E は偽のサーバー） */
@@ -571,6 +645,14 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
         ? {
             keyRing: value.TOKEN_ENCRYPTION_KEYS,
             currentVersion: value.TOKEN_ENCRYPTION_KEY_VERSION,
+          }
+        : undefined,
+    personEncryption:
+      value.PERSON_ENCRYPTION_KEYS !== undefined &&
+      value.PERSON_ENCRYPTION_KEY_VERSION !== undefined
+        ? {
+            keyRing: value.PERSON_ENCRYPTION_KEYS,
+            currentVersion: value.PERSON_ENCRYPTION_KEY_VERSION,
           }
         : undefined,
     jobTriggerSecret: value.JOB_TRIGGER_SECRET,

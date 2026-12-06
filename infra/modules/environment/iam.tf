@@ -27,6 +27,15 @@ resource "google_secret_manager_secret_iam_member" "runtime_token_keys" {
   member    = google_service_account.runtime.member
 }
 
+# 人物メモの鍵の束（AD-35）。環境の値はサービスにだけ渡す（run.tf）。ただし身分は migrate の job と同じなので、
+# job のコードも権限の上では読める（job は DB の変更を当てるだけで、鍵を読むコードを置かない。README の 12）
+resource "google_secret_manager_secret_iam_member" "runtime_person_keys" {
+  count     = var.person_encryption_enabled ? 1 : 0
+  secret_id = google_secret_manager_secret.person_keys.id
+  role      = "roles/secretmanager.secretAccessor"
+  member    = google_service_account.runtime.member
+}
+
 resource "google_secret_manager_secret_iam_member" "runtime_job_trigger" {
   count     = local.shared_secrets_enabled ? 1 : 0
   secret_id = google_secret_manager_secret.job_trigger[0].id

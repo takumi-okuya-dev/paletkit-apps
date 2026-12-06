@@ -87,6 +87,10 @@ variable "production" {
     threads_oauth_enabled = optional(bool, false)
     # Meta のアプリの ID（数字。公開してよい値）
     threads_app_id = optional(string, "")
+    # 人物メモの中身を包む鍵の束（AD-35）を Cloud Run に渡すか。入れ物はいつも作る。版を足してから true にする（README の 12）
+    person_encryption_enabled = optional(bool, false)
+    # 人物メモの中身を包む今の鍵の版（PERSON_ENCRYPTION_KEY_VERSION）。替えるときは2回に分けて apply する（README の 12）
+    person_encryption_key_version = optional(number, 1)
     # 予約（AD-24）の秘密を作るか。true にする前に、鍵の束の秘密に版を足す（README の 10）
     booking_enabled = optional(bool, false)
     # 予約の知らせの送り方（NOTIFY_MODE）。off・allowlist・on。ステージングは off か allowlist にする
@@ -120,6 +124,10 @@ variable "staging" {
     threads_oauth_enabled = optional(bool, false)
     # Meta のアプリの ID（数字。公開してよい値）
     threads_app_id = optional(string, "")
+    # 人物メモの中身を包む鍵の束（AD-35）を Cloud Run に渡すか。入れ物はいつも作る。版を足してから true にする（README の 12）
+    person_encryption_enabled = optional(bool, false)
+    # 人物メモの中身を包む今の鍵の版（PERSON_ENCRYPTION_KEY_VERSION）。替えるときは2回に分けて apply する（README の 12）
+    person_encryption_key_version = optional(number, 1)
     # 予約（AD-24）の秘密を作るか。true にする前に、鍵の束の秘密に版を足す（README の 10）
     booking_enabled = optional(bool, false)
     # 予約の知らせの送り方（NOTIFY_MODE）。off・allowlist・on。ステージングは off か allowlist にする

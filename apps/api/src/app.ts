@@ -14,6 +14,8 @@
 // 交流会の招待のリンクを絞る決まり（AD-5・AD-23）：各領域の eventLinkRestriction を集めて、領域に渡す（event の要約の窓口が使う）。
 // ログインなしで読める道（core-016）：各領域の publicReadPaths（道の頭）を集めて、その道の読む要求にも IP ごとの回数の制限をかける。
 // 定期の仕事（core-017）：各領域の scheduledJob を集めて、共通の窓口（POST /api/v1/jobs/tick）に渡す。アプリが「切」の領域は動かさない。
+// 1つの領域にだけ渡す道具（AD-35。kernel/http.ts の DomainOnlyDeps）：人物メモの鍵の秘密の箱は、person の道と定期の仕事にだけ渡す
+// （DomainRouteDeps に入れない・MCP の道具に渡さない）。
 import { OpenAPIHono, createRoute, z } from "@hono/zod-openapi";
 import type { Hook } from "@hono/zod-openapi";
 import {
@@ -39,7 +41,7 @@ import { describeUnexpectedError } from "./kernel/error-log.ts";
 import { AppError, toAppError, toErrorBody } from "./kernel/errors.ts";
 import { assertKnownDomainFeatures, createDomainFeatures } from "./kernel/features.ts";
 import type { DomainFeatures } from "./kernel/features.ts";
-import type { ApiEnv, DomainRouteDeps } from "./kernel/http.ts";
+import type { ApiEnv, DomainOnlyDeps, DomainRouteDeps } from "./kernel/http.ts";
 import { createJobRequestCheck } from "./kernel/job-auth.ts";
 import { createMetaApp } from "./kernel/meta-app.ts";
 import type { Logger } from "./kernel/logger.ts";
@@ -66,6 +68,22 @@ import {
 export type AppEnv = ApiEnv;
 
 export type { DomainRouteDeps };
+
+/**
+ * 領域に渡す道具を決める（すべての領域に同じ道具と、その領域にだけ渡す道具。AD-35）。
+ * @param name 領域の名前
+ * @param routeDeps すべての領域に渡す道具
+ * @param onlyDeps 1つの領域にだけ渡す道具
+ * @returns その領域に渡す道具（だけに渡す道具がなければ routeDeps のまま）
+ */
+export function routeDepsFor(
+  name: string,
+  routeDeps: DomainRouteDeps,
+  onlyDeps: DomainOnlyDeps | undefined,
+): DomainRouteDeps {
+  if (!onlyDeps || !Object.hasOwn(onlyDeps, name)) return routeDeps;
+  return { ...routeDeps, ...onlyDeps[name as keyof DomainOnlyDeps] };
+}
 
 /** 組み立てに使う道具。 */
 export type AppDeps = {
@@ -222,6 +240,7 @@ export function collectPublicReadPaths(
  * @param domains 組み立てる領域
  * @param routeDeps 領域に渡す道具
  * @param apps 登録されたアプリ
+ * @param onlyDeps 1つの領域にだけ渡す道具（AD-35。なければ渡さない）
  * @returns 共通の窓口に渡す定期の仕事（領域の並びの順）
  * @throws {Error} 形の合わない定期の仕事があるとき（起動を止める）
  */
@@ -229,6 +248,7 @@ export function collectScheduledJobs(
   domains: readonly [name: string, module: DomainModule][],
   routeDeps: DomainRouteDeps,
   apps: readonly AppDefinition[],
+  onlyDeps?: DomainOnlyDeps,
 ): RegisteredScheduledJob[] {
   return domains.flatMap(([name, module]) => {
     const job = "scheduledJob" in module ? module.scheduledJob : undefined;
@@ -239,7 +259,7 @@ export function collectScheduledJobs(
       {
         domain: name,
         schedule: { everyMinutes: job.everyMinutes, hours: job.hours },
-        run: () => job.run(routeDeps),
+        run: () => job.run(routeDepsFor(name, routeDeps, onlyDeps)),
         ...(owner
           ? { isEnabled: async () => (await appVisibility(routeDeps.db, owner.key)) !== "off" }
           : {}),
@@ -666,13 +686,21 @@ export function createApp(deps: AppDeps): OpenAPIHono<AppEnv> {
     internalFetch: (request, auth) => fetchAsInternal(app, request, auth),
     eventLinkRestrictions: collectEventLinkRestrictions(domains),
   };
+  // 1つの領域にだけ渡す道具（AD-35）。人物メモの鍵の秘密の箱は、トークンの秘密の箱と別の鍵の束から作る
+  const onlyDeps: DomainOnlyDeps = {
+    person: {
+      personKeyBox: config.personEncryption
+        ? createSecretBox(config.personEncryption.keyRing, config.personEncryption.currentVersion)
+        : undefined,
+    },
+  };
   // MCP の道具（領域が出したものを集める。窓口は app を通して呼ぶ。core-021）
   routeDeps.mcpTools = domains.flatMap(([, module]) =>
     "mcpTools" in module && module.mcpTools ? [...module.mcpTools(routeDeps)] : [],
   );
   for (const [name, domain] of domains) {
     if (!domain.routes) continue;
-    const domainRoutes = domain.routes(routeDeps);
+    const domainRoutes = domain.routes(routeDepsFor(name, routeDeps, onlyDeps));
     const owner = appOfDomain(name, apps);
     if (owner) {
       // アプリに属する領域のすべての道の前に、suite の requireApp を置く（同じ動きと道に先に足した処理が先に動く。AD-16）
@@ -694,7 +722,7 @@ export function createApp(deps: AppDeps): OpenAPIHono<AppEnv> {
     "/",
     jobTickRoutes({
       isJobRequest: routeDeps.isJobRequest,
-      jobs: collectScheduledJobs(domains, routeDeps, apps),
+      jobs: collectScheduledJobs(domains, routeDeps, apps, onlyDeps),
       logger,
     }),
   );

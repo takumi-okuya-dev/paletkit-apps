@@ -119,6 +119,73 @@ const CASES: { label: string; file: string; code: string; rule: string | null }[
     code: 'export const f = () => eval("1");',
     rule: "no-eval",
   },
+  // 人物メモの中身を戻すファイルは、person の外から読まない（AD-35）
+  {
+    label: "人物メモの暗号のファイルを、ほかの領域から読む",
+    file: "apps/api/src/modules/alpha/service.ts",
+    code: 'export * from "../person/crypto.ts";',
+    rule: "no-restricted-imports",
+  },
+  {
+    label: "人物メモの暗号のファイルを、土台から読む",
+    file: "apps/api/src/kernel/tool.ts",
+    code: 'export * from "../modules/person/crypto.ts";',
+    rule: "no-restricted-imports",
+  },
+  {
+    label: "人物メモの暗号のファイルを、画面から読む",
+    file: "apps/web/src/features/alpha/Page.tsx",
+    code: 'export * from "../../../../api/src/modules/person/crypto.ts";',
+    rule: "no-restricted-imports",
+  },
+  {
+    label: "人物メモの暗号のファイルを、API のテストから読む",
+    file: "apps/api/test/tool.test.ts",
+    code: 'export * from "../src/modules/person/crypto.ts";',
+    rule: "no-restricted-imports",
+  },
+  {
+    label: "人物メモの暗号のファイルを、ほかの領域のテストから読む",
+    file: "apps/api/src/modules/alpha/service.test.ts",
+    code: 'export * from "../person/crypto";',
+    rule: "no-restricted-imports",
+  },
+  {
+    label: "人物メモの暗号のファイルを、API の手順から読む",
+    file: "apps/api/scripts/tool.ts",
+    code: 'export * from "../src/modules/person/crypto.ts";',
+    rule: "no-restricted-imports",
+  },
+  {
+    label: "人物メモの暗号のファイルを、ルートの手順から読む",
+    file: "scripts/tool.ts",
+    code: 'export * from "../apps/api/src/modules/person/crypto.ts";',
+    rule: "no-restricted-imports",
+  },
+  {
+    label: "人物メモの暗号のファイルを、拡張子を .js にして読む",
+    file: "apps/api/test/tool.test.ts",
+    code: 'export * from "../src/modules/person/crypto.js";',
+    rule: "no-restricted-imports",
+  },
+  {
+    label: "人物メモの暗号のファイルを、「./」をはさんで読む",
+    file: "scripts/tool.ts",
+    code: 'export * from "../apps/api/src/modules/person/./crypto.ts";',
+    rule: "no-restricted-imports",
+  },
+  {
+    label: "人物メモの暗号のファイルを、person の中から読む",
+    file: "apps/api/src/modules/person/repository.ts",
+    code: 'export * from "./crypto.ts";',
+    rule: null,
+  },
+  {
+    label: "人物メモの暗号のファイルを、person のテストから読む",
+    file: "apps/api/src/modules/person/crypto.test.ts",
+    code: 'export * from "./crypto.ts";',
+    rule: null,
+  },
 ];
 
 let eslint: ESLint;

@@ -193,12 +193,25 @@ const BROWSER_ENV_SYNTAX = [
   },
 ];
 
+/**
+ * 人物メモの中身を戻す・包む・HMAC を作る1つのファイル（apps/api/src/modules/person/crypto.ts。構成の決めごと AD-35）。
+ * person の外（ほかの領域・kernel・platform・画面・テスト・scripts）からは読ませない（運営者が中身を戻す道を作らないため）。
+ * person の中は ./crypto.ts で読むので当たらない。拡張子の書きかえ（.js）・「./」のはさみこみも止める。
+ * import() はこの規則に当たらないので、tests/security/person-key-isolation.test.ts がファイルの文字でも探す。
+ */
+const PERSON_CRYPTO_IMPORT = {
+  regex: "(^|/)person/(\\./)*crypto(\\.[cm]?[jt]sx?)?/?$",
+  message:
+    "人物メモの中身を戻す・包むファイル（modules/person/crypto.ts）は、person の外から読めません（運営者が中身を戻す道を作らない。構成の決めごと AD-35）。",
+};
+
 /** アプリのコードから読めない道具（OS のコマンド・文字をコードとして動かす仕組み）。 */
 const BLOCKED_IMPORTS = {
   paths: ["child_process", "node:child_process", "vm", "node:vm"].map((name) => ({
     name,
     message: "アプリのコードから OS のコマンドや、文字をコードとして動かす仕組みを使えません。",
   })),
+  patterns: [PERSON_CRYPTO_IMPORT],
 };
 
 /** 守りの規則をかけないファイル（テスト。手順の apps/api/scripts は src の外なので、もともとかからない）。 */
@@ -381,6 +394,14 @@ export default tseslint.config(
       "jsdoc/require-returns-description": "error",
       "jsdoc/no-types": "error",
       "jsdoc/check-tag-names": "error",
+    },
+  },
+  // 人物メモの中身を戻すファイルを、person の外から読まない（AD-35）。テスト・手順（scripts）を含むすべてのファイルにかける。
+  // no-restricted-imports は下のまとまりが上書きするので、アプリの中は BLOCKED_IMPORTS に同じ形を入れ、person の中は下の許す一覧が上書きする
+  {
+    files: ["**/*.{ts,tsx,js,mjs}"],
+    rules: {
+      "no-restricted-imports": ["error", { patterns: [PERSON_CRYPTO_IMPORT] }],
     },
   },
   // 守りの規則：アプリと共通のパッケージ（SQL の差しこみ・OS のコマンド・文字をコードとして動かす）
